@@ -43,6 +43,12 @@ public struct HotkeyGesture {
         self.doubleTapWindow = doubleTapWindow
     }
 
+    /// Returns the gesture to idle, e.g. when the session stopped without a hotkey action.
+    public mutating func reset() {
+        state = .idle
+        lastDiscardUp = nil
+    }
+
     public mutating func handle(_ event: HotkeyEvent) -> HotkeyAction? {
         switch (state, event) {
         case (.idle, .down(let at)):
@@ -67,6 +73,10 @@ public struct HotkeyGesture {
         case (.handsFree, .down):
             state = .ignoringUp
             return .finish
+
+        case (.ignoringUp, .down(let at)):
+            state = .held(downAt: at)
+            return .arm
 
         case (.ignoringUp, .up):
             state = .idle

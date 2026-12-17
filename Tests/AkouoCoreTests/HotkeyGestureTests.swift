@@ -48,3 +48,18 @@ import Testing
     var g = HotkeyGesture()
     #expect(g.handle(.escape) == nil)
 }
+
+@Test func resetReturnsToIdle() {
+    var g = HotkeyGesture()
+    #expect(g.handle(.down(at: 0)) == .arm)
+    g.reset()
+    #expect(g.handle(.up(at: 1)) == nil)
+    #expect(g.handle(.down(at: 2)) == .arm)
+}
+
+@Test func downWhileAwaitingUpIsFreshPress() {
+    var g = HotkeyGesture()
+    _ = g.handle(.down(at: 0))
+    _ = g.handle(.escape)
+    #expect(g.handle(.down(at: 1)) == .arm)
+}
