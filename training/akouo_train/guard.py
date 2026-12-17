@@ -106,7 +106,8 @@ def check(inp: str, out: str) -> bool:
                 run = a[i:k]
                 only_droppable = (_is_list_run(run) if layout
                                   else all(w in FILLERS for w in run))
-                if only_droppable or (k < n and j < m and _is_correction(run)):
+                stutter = j > 0 and all(w == b[j - 1] or w in FILLERS for w in run)
+                if only_droppable or stutter or (k < n and j < m and _is_correction(run)):
                     held[k][j] = True
                 elif len(run) >= MAX_CORRECTION_WORDS:
                     break

@@ -17,7 +17,7 @@ public enum SessionPhase: Equatable {
     private let cleanerTimeout: Duration
 
     public init(audio: AudioCapturing, transcriber: Transcriber, cleaner: Cleaner, inserter: TextInserting,
-                cleanerTimeout: Duration = .milliseconds(600)) {
+                cleanerTimeout: Duration = .milliseconds(2000)) {
         self.audio = audio
         self.transcriber = transcriber
         self.cleaner = cleaner

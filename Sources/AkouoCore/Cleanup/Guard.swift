@@ -170,7 +170,8 @@ public enum Guard {
                         let onlyDroppable = layout
                             ? isListRun(run)
                             : run.allSatisfy { fillers.contains($0) }
-                        if onlyDroppable || (k < n && j < m && isCorrection(run)) {
+                        let stutter = j > 0 && run.allSatisfy { $0 == b[j - 1] || fillers.contains($0) }
+                        if onlyDroppable || stutter || (k < n && j < m && isCorrection(run)) {
                             held[k][j] = true
                         } else if run.count >= maxCorrectionWords {
                             break

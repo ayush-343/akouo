@@ -412,5 +412,35 @@
     "output": "Okay. (No changes needed.)",
     "ok": false,
     "why": "trailing explanation is rejected"
+  },
+  {
+    "input": "that that should allow a user",
+    "output": "that should allow a user",
+    "ok": true,
+    "why": "stuttered adjacent duplicate word may be dropped"
+  },
+  {
+    "input": "I, uh, I think so.",
+    "output": "I think so.",
+    "ok": true,
+    "why": "filler-interrupted stuttered duplicate word may be dropped"
+  },
+  {
+    "input": "a system that can uh oh no that that should allow a user",
+    "output": "a system that should allow a user",
+    "ok": true,
+    "why": "self-correction followed by stuttered duplicate word passes"
+  },
+  {
+    "input": "Yes, yes.",
+    "output": "Yes.",
+    "ok": true,
+    "why": "trailing stuttered duplicate word may be dropped"
+  },
+  {
+    "input": "The dog and the cat.",
+    "output": "The dog and cat.",
+    "ok": false,
+    "why": "non-adjacent repeated word must not be dropped"
   }
 ]
