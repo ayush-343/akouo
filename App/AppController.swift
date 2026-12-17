@@ -28,8 +28,11 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
         settings = AppSettings.load(from: .standard)
         recorder = makeRecorder()
         indicator.controller = self
-        refreshPermissions()
-        if permissions.needsOnboarding || !settings.onboardingComplete { showOnboarding() }
+        // Deferred: windows must not be created while SwiftUI is still building the scene.
+        Task { @MainActor in
+            refreshPermissions()
+            if permissions.needsOnboarding || !settings.onboardingComplete { showOnboarding() }
+        }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshPermissions() }
         }
@@ -139,15 +142,18 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
 
     // MARK: Windows
 
-    func showOnboarding() { show("onboarding", title: "Welcome to Akouo", OnboardingView(controller: self)) }
-    func showSettings() { show("settings", title: "Akouo Settings", SettingsView(controller: self)) }
-    func showAbout() { show("about", title: "About Akouo", AboutView()) }
+    func showOnboarding() { show("onboarding", title: "Welcome to Akouo", size: NSSize(width: 440, height: 300), OnboardingView(controller: self)) }
+    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 420, height: 330), SettingsView(controller: self)) }
+    func showAbout() { show("about", title: "About Akouo", size: NSSize(width: 380, height: 330), AboutView()) }
 
-    private func show<V: View>(_ id: String, title: String, _ view: V) {
+    private func show<V: View>(_ id: String, title: String, size: NSSize, _ view: V) {
         if let w = windows[id], w.isVisible {
             w.makeKeyAndOrderFront(nil)
         } else {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            let host = NSHostingController(rootView: view)
+            host.sizingOptions = []  // fixed-size windows; automatic sizing loops on constraint updates
+            let w = NSWindow(contentViewController: host)
+            w.setContentSize(size)
             w.title = title
             w.styleMask = [.titled, .closable]
             w.isReleasedWhenClosed = false

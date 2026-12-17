@@ -33,7 +33,7 @@ struct OnboardingView: View {
             }
         }
         .padding(24)
-        .frame(width: 440)
+        .frame(width: 440, height: 300, alignment: .topLeading)
     }
 
     private var microphone: some View {

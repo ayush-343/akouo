@@ -21,6 +21,6 @@ struct AboutView: View {
                  destination: URL(string: "https://github.com/FluidInference/FluidAudio")!)
         }
         .padding(24)
-        .frame(width: 380)
+        .frame(width: 380, height: 330)
     }
 }
