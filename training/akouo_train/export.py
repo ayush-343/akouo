@@ -24,10 +24,20 @@ def write_manifest(gguf_path: Path, version: str, quant: str) -> dict:
     return m
 
 
+def _fix_tokenizer_config(merged: Path) -> None:
+    """transformers 5 saves extra_special_tokens as a list; the 4.x that llama.cpp's converter uses wants a dict."""
+    p = merged / "tokenizer_config.json"
+    cfg = json.loads(p.read_text())
+    if isinstance(cfg.get("extra_special_tokens"), list):
+        cfg["extra_special_tokens"] = {}
+        p.write_text(json.dumps(cfg, indent=2))
+
+
 def export(merged: Path, out_dir: Path, llama_cpp: Path, version: str) -> list[Path]:
     out_dir, llama_cpp = Path(out_dir), Path(llama_cpp)
     out_dir.mkdir(parents=True, exist_ok=True)
     f16 = out_dir / "model-f16.gguf"
+    _fix_tokenizer_config(merged)
     subprocess.run([sys.executable, str(llama_cpp / "convert_hf_to_gguf.py"), str(merged),
                     "--outtype", "f16", "--outfile", str(f16)], check=True)
     paths = []
