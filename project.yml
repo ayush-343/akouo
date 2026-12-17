@@ -43,7 +43,39 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_APP_SANDBOX: NO
         CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+  AkouoTestHost:
+    type: application
+    platform: macOS
+    sources: [TestHost]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.akouo.testhost
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_APP_SANDBOX: NO
+        GENERATE_INFOPLIST_FILE: YES
+  AkouoUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests]
+    dependencies:
+      - target: AkouoTestHost
+      - package: AkouoCore
+        product: AkouoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.akouo.uitests
+        TEST_TARGET_NAME: AkouoTestHost
+        CODE_SIGN_IDENTITY: "-"
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
+  AkouoUITests:
+    build:
+      targets:
+        AkouoTestHost: all
+        AkouoUITests: [test]
+    test:
+      targets: [AkouoUITests]
   Akouo:
     build:
       targets:

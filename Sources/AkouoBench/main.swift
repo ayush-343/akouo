@@ -6,8 +6,12 @@ if args.count == 3, args[1] == "asr" {
     do { try await runASRBench(dir: args[2]) } catch { print("asr failed: \(error)"); exit(1) }
     exit(0)
 }
+if args.count == 3, args[1] == "e2e" {
+    do { try await runE2EBench(dir: args[2]) } catch { print("e2e failed: \(error)"); exit(1) }
+    exit(0)
+}
 guard args.count == 4, args[1] == "record", let seconds = Double(args[2]) else {
-    print("usage: akouo-bench record <seconds> <out.wav> | asr <dir>")
+    print("usage: akouo-bench record <seconds> <out.wav> | asr <dir> | e2e <dir>")
     exit(2)
 }
 
