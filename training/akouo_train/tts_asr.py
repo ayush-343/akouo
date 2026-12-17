@@ -108,3 +108,17 @@ def tts_asr(pairs: list[Pair], speaker: Speaker, recognizer: Recognizer,
             f.writelines(f"{i}\n" for i in idx)
         written += len(rows)
     return written
+
+
+if __name__ == "__main__":  # Colab 03: runs under a Python 3.12 venv (kokoro needs < 3.13)
+    import sys
+    from .build import read_jsonl
+    from .run import mark_done, stage_done
+    run = Path(sys.argv[1])
+    if not stage_done(run, "tts_asr"):
+        speaker, rec = KokoroSpeaker(), ParakeetRecognizer()
+        for split, n in (("train", 6000), ("test", 600)):
+            pairs = sample_for_tts(read_jsonl(run / f"pairs_{split}.jsonl"), n)
+            print(split, tts_asr(pairs, speaker, rec, run / f"asr_{split}.jsonl"), flush=True)
+        mark_done(run, "tts_asr")
+    print("TTS_ASR DONE")
