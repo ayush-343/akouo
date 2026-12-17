@@ -2,6 +2,7 @@ import SwiftUI
 import AVFoundation
 import ServiceManagement
 import AkouoCore
+import Sparkle
 
 enum ModelState: Equatable { case loading, ready, failed(String) }
 
@@ -20,11 +21,13 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
     private var pollTimer: Timer?
     private var windows: [String: NSWindow] = [:]
     let indicator = IndicatorPanel()
+    let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
     var level: Float { recorder?.level ?? 0 }
     var tapActive: Bool { permissions.tapActive }
 
     init() {
+        ModelSource.apply()
         settings = AppSettings.load(from: .standard)
         recorder = makeRecorder()
         indicator.controller = self

@@ -5,6 +5,9 @@ options:
 packages:
   AkouoCore:
     path: .
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.6.0"
 settings:
   base:
     MACOSX_DEPLOYMENT_TARGET: "14.0"
@@ -18,6 +21,8 @@ targets:
     dependencies:
       - package: AkouoCore
         product: AkouoCore
+      - package: Sparkle
+        product: Sparkle
     info:
       path: App/Info.plist
       properties:
@@ -26,6 +31,9 @@ targets:
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
         LSUIElement: true
+        SUFeedURL: "https://github.com/ayush-343/akouo/releases/latest/download/appcast.xml"
+        # PLACEHOLDER: run scripts/setup-sparkle-keys.sh and paste the printed public key here.
+        SUPublicEDKey: "REPLACE_WITH_SPARKLE_PUBLIC_KEY"
         NSMicrophoneUsageDescription: "Akouo listens only while you hold the dictation key."
     entitlements:
       path: App/Akouo.entitlements
