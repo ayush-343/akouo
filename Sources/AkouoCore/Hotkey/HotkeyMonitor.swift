@@ -3,18 +3,29 @@ import CoreGraphics
 
 public enum TriggerKey: String, CaseIterable, Codable, Sendable { case fn, rightOption, rightCommand }
 
-/// Listen-only global event tap that turns trigger-key and Esc events into `HotkeyEvent`s.
+/// Listen-only global event tap that turns primary (dictation), optional secondary (voice edit),
+/// and Esc events into `HotkeyEvent`s.
 public final class HotkeyMonitor: @unchecked Sendable {
     private let trigger: TriggerKey
+    private let secondaryTrigger: TriggerKey?
     private let onEvent: (HotkeyEvent) -> Void
+    private let onSecondaryEvent: ((HotkeyEvent) -> Void)?
     private var tap: CFMachPort?
     private var runLoop: CFRunLoop?
     private var thread: Thread?
     private var triggerDown = false
+    private var secondaryDown = false
 
-    public init(trigger: TriggerKey, onEvent: @escaping (HotkeyEvent) -> Void) {
+    public init(
+        trigger: TriggerKey,
+        secondaryTrigger: TriggerKey? = nil,
+        onEvent: @escaping (HotkeyEvent) -> Void,
+        onSecondaryEvent: ((HotkeyEvent) -> Void)? = nil
+    ) {
         self.trigger = trigger
+        self.secondaryTrigger = (secondaryTrigger == trigger) ? nil : secondaryTrigger
         self.onEvent = onEvent
+        self.onSecondaryEvent = onSecondaryEvent
     }
 
     /// Returns false if the event tap can't be created (no Accessibility permission).
@@ -45,6 +56,7 @@ public final class HotkeyMonitor: @unchecked Sendable {
             self?.tap = nil
             self?.runLoop = nil
             self?.triggerDown = false
+            self?.secondaryDown = false
             Unmanaged<HotkeyMonitor>.fromOpaque(retained).release()
         }
         thread.name = "akouo.hotkey"
@@ -69,22 +81,39 @@ public final class HotkeyMonitor: @unchecked Sendable {
         let now = ProcessInfo.processInfo.systemUptime
         let keycode = event.getIntegerValueField(.keyboardEventKeycode)
         if type == .keyDown {
-            if keycode == 53 { onEvent(.escape) } else if triggerDown { onEvent(.chord) }
+            if keycode == 53 {
+                onEvent(.escape)
+                onSecondaryEvent?(.escape)
+            } else {
+                if triggerDown { onEvent(.chord) }
+                if secondaryDown { onSecondaryEvent?(.chord) }
+            }
             return
         }
         guard type == .flagsChanged else { return }
-        let down: Bool
-        switch trigger {
-        case .fn: down = event.flags.contains(.maskSecondaryFn)
-        case .rightOption:
-            guard keycode == 61 else { return }
-            down = event.flags.contains(.maskAlternate)
-        case .rightCommand:
-            guard keycode == 54 else { return }
-            down = event.flags.contains(.maskCommand)
+
+        if let down = matchTrigger(trigger, keycode: keycode, flags: event.flags), down != triggerDown {
+            triggerDown = down
+            onEvent(down ? .down(at: now) : .up(at: now))
         }
-        guard down != triggerDown else { return }
-        triggerDown = down
-        onEvent(down ? .down(at: now) : .up(at: now))
+        if let secondary = secondaryTrigger,
+           let down = matchTrigger(secondary, keycode: keycode, flags: event.flags),
+           down != secondaryDown {
+            secondaryDown = down
+            onSecondaryEvent?(down ? .down(at: now) : .up(at: now))
+        }
+    }
+
+    private func matchTrigger(_ key: TriggerKey, keycode: Int64, flags: CGEventFlags) -> Bool? {
+        switch key {
+        case .fn:
+            return flags.contains(.maskSecondaryFn)
+        case .rightOption:
+            guard keycode == 61 else { return nil }
+            return flags.contains(.maskAlternate)
+        case .rightCommand:
+            guard keycode == 54 else { return nil }
+            return flags.contains(.maskCommand)
+        }
     }
 }

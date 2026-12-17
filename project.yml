@@ -28,8 +28,8 @@ targets:
       properties:
         CFBundleName: Akouo
         CFBundleDisplayName: Akouo
-        CFBundleShortVersionString: "1.0.0"
-        CFBundleVersion: "3"
+        CFBundleShortVersionString: "1.1.0"
+        CFBundleVersion: "4"
         LSUIElement: true
         SUFeedURL: "https://github.com/ayush-343/akouo/releases/latest/download/appcast.xml"
         # PLACEHOLDER: run scripts/setup-sparkle-keys.sh and paste the printed public key here.

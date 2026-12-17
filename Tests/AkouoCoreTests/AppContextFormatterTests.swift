@@ -25,6 +25,8 @@ import Testing
     #expect(AppContextFormatter.format("Are you free?", style: .chat) == "Are you free?")
     #expect(AppContextFormatter.format("Awesome!", style: .chat) == "Awesome!")
     #expect(AppContextFormatter.format("Wait...", style: .chat) == "Wait...")
+    #expect(AppContextFormatter.format("Shipped to the U.S.", style: .chat) == "Shipped to the U.S.")
+    #expect(AppContextFormatter.format("She earned a Ph.D.", style: .chat) == "She earned a Ph.D.")
     #expect(AppContextFormatter.format("Sounds good. See you at five.", style: .chat) == "Sounds good. See you at five.")
     #expect(AppContextFormatter.format("Todo:\n1. First.\n2. Second.", style: .chat) == "Todo:\n1. First.\n2. Second.")
 }

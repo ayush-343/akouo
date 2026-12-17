@@ -55,11 +55,15 @@ public enum AppContextFormatter {
     }
 
     /// Strips a single trailing period on a single-sentence, single-line utterance
-    /// while preserving ellipses ("..."), questions ("?"), exclamations ("!"),
-    /// multi-sentence prose, and multi-line lists.
+    /// while preserving ellipses ("..."), dotted abbreviations ("U.S.", "Ph.D.", "e.g."),
+    /// questions ("?"), exclamations ("!"), multi-sentence prose, and multi-line lists.
     private static func stripLoneTrailingPeriod(_ text: String) -> String {
         guard !text.contains("\n") else { return text }
         guard text.hasSuffix("."), !text.hasSuffix("..") else { return text }
+        // Preserve dotted abbreviations ending in ".X." (e.g. "U.S.", "Ph.D.", "e.g.").
+        if text.range(of: #"\.[\p{L}]\.$"#, options: .regularExpression) != nil {
+            return text
+        }
         let body = text.dropLast()
         // Keep the trailing period if there are earlier sentences in the same utterance.
         if body.contains(". ") || body.contains("? ") || body.contains("! ") {

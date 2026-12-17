@@ -9,8 +9,21 @@ public protocol Pasteboarding: AnyObject {
     func snapshot() -> PasteboardSnapshot
     func restore(_ snapshot: PasteboardSnapshot)
     func setString(_ string: String)
+    func readString() -> String?
 }
-public protocol KeyPosting: Sendable { func postCommandV() }
+
+public extension Pasteboarding {
+    func readString() -> String? { nil }
+}
+
+public protocol KeyPosting: Sendable {
+    func postCommandV()
+    func postCommandC()
+}
+
+public extension KeyPosting {
+    func postCommandC() {}
+}
 public protocol SecureInputChecking: Sendable { func isSecureInputEnabled() -> Bool }
 public enum InsertResult: Equatable { case pasted, blockedSecureInput, empty }
 public protocol TextInserting: Sendable { func insert(_ text: String) async -> InsertResult }

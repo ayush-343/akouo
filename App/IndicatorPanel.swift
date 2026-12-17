@@ -8,7 +8,7 @@ import AkouoCore
     private var hideTask: Task<Void, Never>?
     private let state = IndicatorPresentationState()
 
-    private static let panelSize = NSSize(width: 360, height: 150)
+    private static let panelSize = NSSize(width: 420, height: 196)
 
     func update(for phase: SessionPhase) {
         hideTask?.cancel()
@@ -53,7 +53,7 @@ import AkouoCore
         if let frame = screen?.frame, let panel {
             // Keep the centered pill ~100 pt above the bottom of the active screen.
             let x = frame.midX - panel.frame.width / 2
-            let y = frame.minY + 100 - panel.frame.height / 2
+            let y = frame.minY + 116 - panel.frame.height / 2
             panel.setFrameOrigin(NSPoint(x: x, y: y))
         }
         panel?.orderFrontRegardless()
@@ -146,7 +146,7 @@ private struct IndicatorView: View {
             let glow = envelope.glowLevel
             let flow = envelope.flowPhase
 
-            let palette = gradientPalette(for: state.displayPhase)
+            let palette = gradientPalette(for: state.displayPhase, isVoiceEditing: controller.isVoiceEditing)
             let rotation = Angle.radians(now * (isProcessing ? 1.8 : 0.75 + glow * 0.6))
 
             // Gentle idle breathing so the indicator feels alive even in quiet pauses.
@@ -155,98 +155,121 @@ private struct IndicatorView: View {
                 ? min(1.0, glow + 0.06 * breath)
                 : (isProcessing ? 0.28 + 0.14 * breath : 0.25)
 
-            ZStack {
-                // Outer reactive gradient bloom: expands and brightens smoothly with loudness.
-                Ellipse()
-                    .fill(
-                        AngularGradient(
-                            colors: palette,
-                            center: .center,
-                            angle: rotation
+            VStack(spacing: 10) {
+                if isRecording && !controller.livePreview.isEmpty {
+                    Text(previewSnippet(controller.livePreview))
+                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                        .truncationMode(.head)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
+                        .background(
+                            Capsule()
+                                .fill(Color(red: 0.06, green: 0.07, blue: 0.11).opacity(0.84))
+                                .overlay(
+                                    Capsule().strokeBorder(.white.opacity(0.14), lineWidth: 1)
+                                )
                         )
-                    )
-                    .frame(
-                        width: 176 + 132 * effectiveGlow,
-                        height: 44 + 68 * effectiveGlow
-                    )
-                    .blur(radius: 18 + 14 * effectiveGlow)
-                    .opacity(0.38 + 0.48 * effectiveGlow)
+                        .frame(maxWidth: 380)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
 
-                // Mid reactive gradient halo: tighter, more saturated glow hugging the pill.
-                Capsule()
-                    .fill(
-                        AngularGradient(
-                            colors: palette,
-                            center: .center,
-                            angle: -rotation * 0.85
-                        )
-                    )
-                    .frame(
-                        width: Self.pillWidth - 10 + 48 * fast,
-                        height: Self.pillHeight - 4 + 26 * fast
-                    )
-                    .blur(radius: 8 + 7 * fast)
-                    .opacity(isFailed ? 0.55 : (0.32 + 0.52 * fast))
-
-                // Main frosted dark capsule with reactive inner gradient wash and animated border.
                 ZStack {
-                    Capsule()
-                        .fill(Color(red: 0.06, green: 0.07, blue: 0.11).opacity(0.84))
-
-                    // Inner radial gradient that swells inside the pill with voice loudness.
-                    Capsule()
+                    // Outer reactive gradient bloom: expands and brightens smoothly with loudness.
+                    Ellipse()
                         .fill(
-                            RadialGradient(
-                                colors: [
-                                    palette[0].opacity(0.32 + 0.35 * fast),
-                                    palette[2].opacity(0.18 + 0.22 * effectiveGlow),
-                                    .clear
-                                ],
-                                center: .center,
-                                startRadius: 4,
-                                endRadius: 56 + 80 * effectiveGlow
-                            )
-                        )
-
-                    // Top subtle glass highlight.
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [.white.opacity(0.16), .white.opacity(0.02), .clear],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-
-                    // Smoothly rotating luminous gradient border.
-                    Capsule()
-                        .strokeBorder(
                             AngularGradient(
                                 colors: palette,
                                 center: .center,
                                 angle: rotation
-                            ),
-                            lineWidth: 1.2 + 0.9 * fast
+                            )
                         )
-                        .opacity(0.65 + 0.35 * fast)
+                        .frame(
+                            width: 176 + 132 * effectiveGlow,
+                            height: 44 + 68 * effectiveGlow
+                        )
+                        .blur(radius: 18 + 14 * effectiveGlow)
+                        .opacity(0.38 + 0.48 * effectiveGlow)
 
-                    pillContent(
-                        phase: state.displayPhase,
-                        now: ctx.date,
-                        fast: fast,
-                        glow: effectiveGlow,
-                        flow: flow,
-                        palette: palette
-                    )
-                    .padding(.horizontal, 16)
+                    // Mid reactive gradient halo: tighter, more saturated glow hugging the pill.
+                    Capsule()
+                        .fill(
+                            AngularGradient(
+                                colors: palette,
+                                center: .center,
+                                angle: -rotation * 0.85
+                            )
+                        )
+                        .frame(
+                            width: Self.pillWidth - 10 + 48 * fast,
+                            height: Self.pillHeight - 4 + 26 * fast
+                        )
+                        .blur(radius: 8 + 7 * fast)
+                        .opacity(isFailed ? 0.55 : (0.32 + 0.52 * fast))
+
+                    // Main frosted dark capsule with reactive inner gradient wash and animated border.
+                    ZStack {
+                        Capsule()
+                            .fill(Color(red: 0.06, green: 0.07, blue: 0.11).opacity(0.84))
+
+                        // Inner radial gradient that swells inside the pill with voice loudness.
+                        Capsule()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        palette[0].opacity(0.32 + 0.35 * fast),
+                                        palette[2].opacity(0.18 + 0.22 * effectiveGlow),
+                                        .clear
+                                    ],
+                                    center: .center,
+                                    startRadius: 4,
+                                    endRadius: 56 + 80 * effectiveGlow
+                                )
+                            )
+
+                        // Top subtle glass highlight.
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.16), .white.opacity(0.02), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+
+                        // Smoothly rotating luminous gradient border.
+                        Capsule()
+                            .strokeBorder(
+                                AngularGradient(
+                                    colors: palette,
+                                    center: .center,
+                                    angle: rotation
+                                ),
+                                lineWidth: 1.2 + 0.9 * fast
+                            )
+                            .opacity(0.65 + 0.35 * fast)
+
+                        pillContent(
+                            phase: state.displayPhase,
+                            now: ctx.date,
+                            fast: fast,
+                            glow: effectiveGlow,
+                            flow: flow,
+                            palette: palette
+                        )
+                        .padding(.horizontal, 16)
+                    }
+                    .frame(width: pillWidth(for: state.displayPhase), height: Self.pillHeight)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: state.displayPhase)
+                    .scaleEffect(1.0 + 0.035 * effectiveGlow)
                 }
-                .frame(width: pillWidth(for: state.displayPhase), height: Self.pillHeight)
-                .animation(.spring(response: 0.35, dampingFraction: 0.85), value: state.displayPhase)
-                .scaleEffect(1.0 + 0.035 * effectiveGlow)
             }
-            .frame(width: 360, height: 150)
+            .frame(width: 420, height: 196, alignment: .bottom)
+            .padding(.bottom, 12)
             .opacity(state.isVisible ? 1 : 0)
             .scaleEffect(state.isVisible ? 1 : 0.88)
+            .animation(.easeOut(duration: 0.18), value: controller.livePreview.isEmpty)
         }
         .onChange(of: state.displayPhase) { _, newPhase in
             if isRecordingPhase(newPhase) {
@@ -269,8 +292,15 @@ private struct IndicatorView: View {
         switch phase {
         case .recording(let handsFree):
             HStack(spacing: 12) {
-                ReactiveGradientOrb(level: fast, glow: glow, palette: palette)
-                    .frame(width: 24, height: 24)
+                if controller.isVoiceEditing {
+                    Image(systemName: "wand.and.stars")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(palette[0])
+                        .frame(width: 24, height: 24)
+                } else {
+                    ReactiveGradientOrb(level: fast, glow: glow, palette: palette)
+                        .frame(width: 24, height: 24)
+                }
 
                 SmoothGradientWave(level: fast, phase: flow, palette: palette)
                     .frame(height: 28)
@@ -292,7 +322,7 @@ private struct IndicatorView: View {
             HStack(spacing: 10) {
                 ProcessingOrb(phase: flow, palette: palette)
                     .frame(width: 18, height: 18)
-                Text("Transcribing…")
+                Text(controller.isVoiceEditing ? "Editing…" : "Transcribing…")
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .foregroundStyle(.white.opacity(0.92))
             }
@@ -331,8 +361,15 @@ private struct IndicatorView: View {
         return false
     }
 
-    private func gradientPalette(for phase: SessionPhase) -> [Color] {
+    private func gradientPalette(for phase: SessionPhase, isVoiceEditing: Bool) -> [Color] {
         switch phase {
+        case .recording where isVoiceEditing, .processing where isVoiceEditing:
+            return [
+                Color(red: 1.0, green: 0.76, blue: 0.28),  // warm amber-gold
+                Color(red: 0.98, green: 0.48, blue: 0.52), // luminous coral
+                Color(red: 0.72, green: 0.38, blue: 0.96), // vivid violet
+                Color(red: 1.0, green: 0.76, blue: 0.28)   // wrap seamlessly
+            ]
         case .recording(let handsFree) where handsFree:
             return [
                 Color(red: 0.20, green: 0.88, blue: 0.68), // luminous emerald
@@ -373,12 +410,21 @@ private struct IndicatorView: View {
         return String(format: "%d:%02d", s / 60, s % 60)
     }
 
+    private func previewSnippet(_ text: String) -> String {
+        let collapsed = text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard collapsed.count > 72 else { return collapsed }
+        return "…" + String(collapsed.suffix(71))
+    }
+
     private func message(_ e: SessionError) -> String {
         switch e {
         case .noSpeech: "Didn't catch that"
         case .cantTypeHere: "Can't type here — text copied"
         case .micUnavailable: "Mic unavailable"
         case .transcriptionFailed: "Transcription failed"
+        case .noSelection: "Select text first"
+        case .rewriteFailed: "Couldn't rewrite selection"
         }
     }
 }

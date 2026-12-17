@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import AVFoundation
 import ServiceManagement
 import AkouoCore
@@ -16,6 +17,8 @@ enum CleanupModelState: Equatable {
 
 @MainActor final class AppController: ObservableObject {
     @Published private(set) var phase: SessionPhase = .idle
+    @Published private(set) var livePreview: String = ""
+    @Published private(set) var isVoiceEditing: Bool = false
     @Published private(set) var permissions = PermissionState(microphone: .notDetermined, accessibility: .notDetermined, tapActive: false)
     @Published private(set) var modelState: ModelState = .loading
     @Published private(set) var cleanupModelState: CleanupModelState = .notInstalled
@@ -27,11 +30,14 @@ enum CleanupModelState: Equatable {
     private var session: DictationSession?
     private var monitor: HotkeyMonitor?
     private var gesture = HotkeyGesture()
-    private var sessionObserver: Any?
+    private var voiceEditGesture = HotkeyGesture()
+    private var sessionObservers: Set<AnyCancellable> = []
+    private var modelLoadTask: Task<Void, Never>?
     private var pollTimer: Timer?
     private var windows: [String: NSWindow] = [:]
     private let cleanupStore = CleanupModelStore()
     private let cleanerRouter = CleanerRouter()
+    private let rewriterRouter = RewriterRouter()
     let indicator = IndicatorPanel()
     /// nil until a real Sparkle public key replaces the placeholder in project.yml.
     let updater: SPUStandardUpdaterController? = {
@@ -56,11 +62,18 @@ enum CleanupModelState: Equatable {
         pollTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refreshPermissions() }
         }
-        Task { await loadModel() }
+        scheduleModelLoad()
         Task { await loadCleanupModelIfInstalled() }
     }
 
     // MARK: Model
+
+    func scheduleModelLoad() {
+        modelLoadTask?.cancel()
+        modelLoadTask = Task { [weak self] in
+            await self?.loadModel()
+        }
+    }
 
     func loadModel() async {
         let choice = settings.asrModel
@@ -68,12 +81,16 @@ enum CleanupModelState: Equatable {
         do {
             // FluidAudio reports no fine-grained progress, so the UI shows an indeterminate spinner.
             let transcriber = try await ParakeetTranscriber.load(choice: choice) { _ in }
+            try Task.checkCancellation()
             await transcriber.warmUp()
-            guard settings.asrModel == choice else { return }
+            guard !Task.isCancelled, settings.asrModel == choice else { return }
             self.transcriber = transcriber
             rebuildSession()
             modelState = .ready
+        } catch is CancellationError {
+            return
         } catch {
+            guard !Task.isCancelled, settings.asrModel == choice else { return }
             NSLog("Akouo: model load failed: \(error)")
             modelState = .failed(error.localizedDescription)
         }
@@ -118,16 +135,19 @@ enum CleanupModelState: Equatable {
                 return q
             }.value
             await cleanerRouter.setQwen(cleaner)
+            await rewriterRouter.setQwen(cleaner)
             cleanupModelState = .ready(manifest)
         } catch {
             NSLog("Akouo: cleanup model load failed: \(error)")
             await cleanerRouter.setQwen(nil)
+            await rewriterRouter.setQwen(nil)
             cleanupModelState = .failed(error.localizedDescription)
         }
     }
 
     func removeCleanupModel() async {
         await cleanerRouter.setQwen(nil)
+        await rewriterRouter.setQwen(nil)
         do {
             try cleanupStore.removeInstalled()
             cleanupModelState = .notInstalled
@@ -157,14 +177,28 @@ enum CleanupModelState: Equatable {
         guard let transcriber else { return }
         cancelActiveDictation()
         recorder = makeRecorder()
-        let inserter = TextInserter(pasteboard: SystemPasteboard(), keys: SystemKeys(), secure: SystemSecureInput())
-        let session = DictationSession(audio: recorder, transcriber: transcriber, cleaner: cleanerRouter, inserter: inserter)
+        let pasteboard = SystemPasteboard()
+        let keys = SystemKeys()
+        let inserter = TextInserter(pasteboard: pasteboard, keys: keys, secure: SystemSecureInput())
+        let selectionReader = SelectionReader(pasteboard: pasteboard, keys: keys)
+        let session = DictationSession(
+            audio: recorder,
+            transcriber: transcriber,
+            cleaner: cleanerRouter,
+            inserter: inserter,
+            rewriter: rewriterRouter,
+            selectionReader: selectionReader,
+            livePreviewEnabled: { AppSettings.load(from: .standard).livePreviewEnabled }
+        )
         session.onSaveAudio = { [weak self] samples in
             guard self?.settings.keepAudio == true else { return }
             Task.detached(priority: .utility) { WAVWriter.saveRecording(samples) }
         }
         self.session = session
-        sessionObserver = session.$phase.sink { [weak self] in self?.phaseChanged($0) }
+        sessionObservers.removeAll()
+        session.$phase.sink { [weak self] in self?.phaseChanged($0) }.store(in: &sessionObservers)
+        session.$livePreview.sink { [weak self] in self?.livePreview = $0 }.store(in: &sessionObservers)
+        session.$isVoiceEditing.sink { [weak self] in self?.isVoiceEditing = $0 }.store(in: &sessionObservers)
     }
 
     // MARK: Permissions and hotkey
@@ -187,9 +221,16 @@ enum CleanupModelState: Equatable {
     }
 
     private func startMonitor() {
-        let monitor = HotkeyMonitor(trigger: settings.trigger) { [weak self] event in
-            Task { @MainActor in self?.route(event) }
-        }
+        let monitor = HotkeyMonitor(
+            trigger: settings.trigger,
+            secondaryTrigger: settings.voiceEditTrigger,
+            onEvent: { [weak self] event in
+                Task { @MainActor in self?.route(event) }
+            },
+            onSecondaryEvent: { [weak self] event in
+                Task { @MainActor in self?.routeVoiceEdit(event) }
+            }
+        )
         if monitor.start() { self.monitor = monitor }
     }
 
@@ -203,11 +244,17 @@ enum CleanupModelState: Equatable {
         monitor?.stop()
         monitor = nil
         gesture.reset()
+        voiceEditGesture.reset()
     }
 
     private func route(_ event: HotkeyEvent) {
         guard session != nil, let action = gesture.handle(event) else { return }
         Task { await session?.handle(action) }
+    }
+
+    private func routeVoiceEdit(_ event: HotkeyEvent) {
+        guard session != nil, let action = voiceEditGesture.handle(event) else { return }
+        Task { await session?.handleVoiceEdit(action) }
     }
 
     private func limitReached() {
@@ -216,13 +263,15 @@ enum CleanupModelState: Equatable {
 
     private func phaseChanged(_ new: SessionPhase) {
         phase = new
-        // Session left recording without a gesture action (limit, failure): resync the gesture.
+        // Session left recording without a gesture action (limit, failure): resync the gestures.
         switch new {
         case .finished(let text):
             history.record(text)
             gesture.reset()
+            voiceEditGesture.reset()
         case .idle, .failed:
             gesture.reset()
+            voiceEditGesture.reset()
         case .recording, .processing:
             break
         }
@@ -232,12 +281,19 @@ enum CleanupModelState: Equatable {
     // MARK: Settings
 
     private func settingsChanged(from old: AppSettings) {
+        if settings.voiceEditTrigger == settings.trigger {
+            settings.voiceEditTrigger = nil
+            return
+        }
         settings.save(to: .standard)
-        if settings.trigger != old.trigger { stopMonitor(); refreshPermissions() }
+        if settings.trigger != old.trigger || settings.voiceEditTrigger != old.voiceEditTrigger {
+            stopMonitor()
+            refreshPermissions()
+        }
         if settings.micDeviceUID != old.micDeviceUID { rebuildSession() }
         if settings.asrModel != old.asrModel {
             cancelActiveDictation()
-            Task { await loadModel() }
+            scheduleModelLoad()
         }
         if settings.launchAtLogin != old.launchAtLogin {
             do {
@@ -249,7 +305,7 @@ enum CleanupModelState: Equatable {
     // MARK: Windows
 
     func showOnboarding() { show("onboarding", title: "Welcome to Akouo", size: NSSize(width: 440, height: 360), OnboardingView(controller: self)) }
-    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 460, height: 470), SettingsView(controller: self)) }
+    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 480, height: 500), SettingsView(controller: self)) }
     func showAbout() { show("about", title: "About Akouo", size: NSSize(width: 380, height: 390), AboutView()) }
 
     private func show<V: View>(_ id: String, title: String, size: NSSize, _ view: V) {
@@ -298,6 +354,23 @@ private actor CleanerRouter: Cleaner {
         let bundleID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
         let style = AppContextFormatter.style(forBundleID: bundleID, overrides: settings.appStyleOverrides)
         return AppContextFormatter.format(withVocabulary, style: style)
+    }
+}
+
+/// Routes Voice Edit commands: QwenCleaner when installed, RuleTextRewriter fallback otherwise.
+private actor RewriterRouter: TextRewriting {
+    private var qwen: QwenCleaner?
+    private let rule = RuleTextRewriter()
+
+    func setQwen(_ cleaner: QwenCleaner?) {
+        self.qwen = cleaner
+    }
+
+    func rewrite(selection: String, instruction: String) async -> String? {
+        if let qwen, let result = await qwen.rewrite(selection: selection, instruction: instruction) {
+            return result
+        }
+        return await rule.rewrite(selection: selection, instruction: instruction)
     }
 }
 

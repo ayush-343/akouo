@@ -12,9 +12,12 @@ struct SettingsView: View {
 
             DictionarySettingsTab(controller: controller)
                 .tabItem { Label("Dictionary", systemImage: "character.book.closed") }
+
+            AppsSettingsTab(controller: controller)
+                .tabItem { Label("Apps", systemImage: "app.badge") }
         }
         .padding(.top, 8)
-        .frame(width: 460, height: 470)
+        .frame(width: 480, height: 500)
     }
 }
 
@@ -31,18 +34,35 @@ private struct GeneralSettingsTab: View {
             Picker("Dictation key", selection: $controller.settings.trigger) {
                 ForEach(TriggerKey.allCases, id: \.self) { Text($0.displayName).tag($0) }
             }
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("Voice edit key", selection: $controller.settings.voiceEditTrigger) {
+                    Text("Off").tag(TriggerKey?.none)
+                    ForEach(TriggerKey.allCases.filter { $0 != controller.settings.trigger }, id: \.self) {
+                        Text($0.displayName).tag(TriggerKey?.some($0))
+                    }
+                }
+                Text("Highlight text, hold this key, and speak a command (e.g. \"make this shorter\" or \"turn into bullet points\").")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             Picker("Microphone", selection: $controller.settings.micDeviceUID) {
                 Text("System default").tag(String?.none)
                 ForEach(mics, id: \.uniqueID) { Text($0.localizedName).tag(String?.some($0.uniqueID)) }
             }
-            Picker("Speech model", selection: $controller.settings.asrModel) {
-                ForEach(ASRModelChoice.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("Speech model", selection: $controller.settings.asrModel) {
+                    ForEach(ASRModelChoice.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                asrModelStatusRow
             }
             Toggle("Launch at login", isOn: $controller.settings.launchAtLogin)
-            Toggle("App-aware formatting", isOn: $controller.settings.appAwareFormatting)
-            Text("Adapts trailing punctuation for chat apps (Slack, Messages) and terminals/IDEs.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            Toggle("Live streaming preview", isOn: $controller.settings.livePreviewEnabled)
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("App-aware formatting", isOn: $controller.settings.appAwareFormatting)
+                Text("Adapts trailing punctuation for chat apps (Slack, Messages) and terminals/IDEs.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             Toggle("Smart formatting & filler removal", isOn: $controller.settings.cleanupEnabled)
             smartFormattingRow
             Toggle("Keep audio recordings", isOn: $controller.settings.keepAudio)
@@ -55,6 +75,33 @@ private struct GeneralSettingsTab: View {
     }
 
     @ViewBuilder
+    private var asrModelStatusRow: some View {
+        switch controller.modelState {
+        case .loading:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Downloading / loading \(controller.settings.asrModel.displayName)…")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        case .failed(let message):
+            HStack(spacing: 8) {
+                Text("Model load failed: \(message)")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                Button("Retry") { controller.scheduleModelLoad() }
+                    .controlSize(.small)
+            }
+        case .ready:
+            if controller.settings.asrModel == .parakeetV3 {
+                Text("Multilingual active. Smart formatting is trained on English; works best for English dictation.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
     private var smartFormattingRow: some View {
         switch controller.cleanupModelState {
         case .notInstalled:
@@ -62,7 +109,7 @@ private struct GeneralSettingsTab: View {
                 Button("Download smart formatting (≈ 0.6 GB)") {
                     Task { await controller.downloadCleanupModel() }
                 }
-                Text("Adds quotes, lists, and self-corrections on-device. Filler removal works without it.")
+                Text("Adds quotes, lists, self-corrections, and AI voice editing on-device. Basic filler removal works without it.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -177,5 +224,82 @@ private struct DictionarySettingsTab: View {
         )
         spoken = ""
         replacement = ""
+    }
+}
+
+private struct AppsSettingsTab: View {
+    @ObservedObject var controller: AppController
+    @State private var bundleID = ""
+    @State private var style: AppFormattingStyle = .chat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Akouo automatically uses Chat style for Slack/Messages/Discord and Code style for Terminal/VS Code/Xcode. Add per-app overrides below.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 8) {
+                TextField("Bundle ID (e.g. com.apple.mail)", text: $bundleID)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(addOverride)
+                Picker("", selection: $style) {
+                    Text("Natural").tag(AppFormattingStyle.natural)
+                    Text("Chat").tag(AppFormattingStyle.chat)
+                    Text("Code").tag(AppFormattingStyle.code)
+                }
+                .labelsHidden()
+                .frame(width: 96)
+                Button("Add", action: addOverride)
+                    .disabled(bundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+
+            let overrides = controller.settings.appStyleOverrides.sorted { $0.key < $1.key }
+            if overrides.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "app.badge")
+                        .font(.system(size: 24))
+                        .foregroundStyle(.secondary)
+                    Text("Using built-in app defaults")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Text("Chat: Slack, Messages, Discord, WhatsApp, Telegram, Teams, Signal\nCode: Terminal, iTerm2, Ghostty, Warp, VS Code, Cursor, Xcode, Zed")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(overrides, id: \.key) { id, appStyle in
+                        HStack {
+                            Text(id)
+                                .font(.system(.body, design: .monospaced))
+                            Spacer()
+                            Text(appStyle.rawValue.capitalized)
+                                .font(.caption)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(.secondary.opacity(0.15)))
+                            Button {
+                                controller.settings.appStyleOverrides.removeValue(forKey: id)
+                            } label: {
+                                Image(systemName: "trash")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+                .listStyle(.inset(alternatesRowBackgrounds: true))
+            }
+        }
+        .padding(16)
+    }
+
+    private func addOverride() {
+        let clean = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        controller.settings.appStyleOverrides[clean] = style
+        bundleID = ""
     }
 }

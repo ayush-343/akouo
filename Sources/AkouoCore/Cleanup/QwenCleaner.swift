@@ -45,7 +45,7 @@ private final class LlamaState: @unchecked Sendable {
     }
 }
 
-public actor QwenCleaner: Cleaner {
+public actor QwenCleaner: Cleaner, TextRewriting {
     private let state: LlamaState
     private let nCtx: Int32
     private let nBatch: Int32
@@ -134,6 +134,58 @@ public actor QwenCleaner: Cleaner {
 
     public func format(_ text: String) async -> String? {
         formatSync(text)
+    }
+
+    public func rewrite(selection: String, instruction: String) async -> String? {
+        let trimmedSelection = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedInstruction = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedSelection.isEmpty, !trimmedInstruction.isEmpty else { return nil }
+
+        // Clear KV cache and invalidate the dictation prefix so normal dictation re-warms cleanly afterward.
+        prefixWarmed = false
+        if let mem = llama_get_memory(state.ctx) {
+            _ = llama_memory_seq_rm(mem, 0, -1, -1)
+        }
+
+        let sys = "Rewrite the given text according to the user's instruction. Output ONLY the rewritten text, with no explanation, markdown fences, or surrounding quotes."
+        let promptText = "<|im_start|>system\n\(sys)<|im_end|>\n<|im_start|>user\nInstruction: \(trimmedInstruction)\n\nText:\n\(trimmedSelection)<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+        let promptTokens = Self.tokenize(promptText, vocab: state.vocab, parseSpecial: true)
+        guard promptTokens.count < Int(nCtx) - 16 else { return nil }
+
+        let selectionTokens = Self.tokenize(trimmedSelection, vocab: state.vocab, parseSpecial: false)
+        let maxNew = max(16, min(Int(Double(selectionTokens.count) * 1.8) + 64, Int(nCtx) - promptTokens.count))
+
+        guard decodeChunked(promptTokens, startPos: 0, requestLastLogits: true) else {
+            return nil
+        }
+
+        var pos = Int32(promptTokens.count)
+        var outputBytes: [UInt8] = []
+        outputBytes.reserveCapacity(trimmedSelection.utf8.count + 64)
+        var stopped = false
+
+        for _ in 0..<maxNew {
+            let token = llama_sampler_sample(state.sampler, state.ctx, -1)
+            if llama_vocab_is_eog(state.vocab, token) {
+                stopped = true
+                break
+            }
+            appendPiece(token, to: &outputBytes)
+
+            llama_batch_ext_clear(state.batch)
+            let idx = llama_batch_ext_add_token(state.batch, 0, token)
+            guard idx >= 0 else { return nil }
+            var p = llama_pos(pos)
+            llama_batch_ext_set_pos(state.batch, idx, &p)
+            llama_batch_ext_set_output_logits(state.batch, idx, true)
+            let status = llama_process(state.ctx, LLAMA_PROCESS_TYPE_DECODE, state.batch)
+            guard status == 0 else { return nil }
+            pos += 1
+        }
+
+        guard stopped else { return nil }
+        let out = String(decoding: outputBytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return out.isEmpty ? nil : out
     }
 
     private func ensurePrefixDecoded() -> Bool {

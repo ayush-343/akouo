@@ -21,6 +21,8 @@ public final class MicrophoneRecorder: AudioCapturing, @unchecked Sendable {
 
     public var level: Float { lock.withLock { currentLevel } }
 
+    public func snapshot() -> [Float] { lock.withLock { samples } }
+
     public func start() throws {
         if engine != nil { _ = stop() }
         lock.withLock { samples = []; currentLevel = 0; limitFired = false }

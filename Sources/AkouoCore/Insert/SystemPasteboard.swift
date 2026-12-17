@@ -28,4 +28,8 @@ public final class SystemPasteboard: Pasteboarding, @unchecked Sendable {
         pb.clearContents()
         pb.setString(string, forType: .string)
     }
+
+    public func readString() -> String? {
+        pb.string(forType: .string)
+    }
 }
