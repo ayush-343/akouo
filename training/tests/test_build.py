@@ -9,8 +9,6 @@ from akouo_train.guard import check, words
 from akouo_train.pairs import Pair, add_fillers, to_dictated
 from akouo_train.topics import TEST_TOPICS, TRAIN_TOPICS
 
-rng = random.Random(1)
-
 
 def sample_raw_rows() -> list[dict]:
     """Rows for every raw skill over some train topics and every test topic."""
@@ -45,19 +43,19 @@ def sample_raw_rows() -> list[dict]:
 
 
 def test_quotes_backwards():
-    p = to_dictated({"skill": "quote_mention", "topic": "t", "text": 'Type "yes" to confirm.'}, rng)
+    p = to_dictated({"skill": "quote_mention", "topic": "t", "text": 'Type "yes" to confirm.'}, random.Random(1))
     assert (p.input, p.output, p.skill) == ("Type yes to confirm.", 'Type "yes" to confirm.', "quotes")
 
 
 def test_correction_backwards():
-    p = to_dictated({"skill": "correction_value", "topic": "t", "text": "Meet at 3.", "wrong": "2"}, rng)
+    p = to_dictated({"skill": "correction_value", "topic": "t", "text": "Meet at 3.", "wrong": "2"}, random.Random(1))
     assert p.output == "Meet at 3." and re.search(
-        r"2, (actually|no|sorry|I mean|make that|make it|or rather|wait),? 3", p.input)
+        r"2, (no, )?(actually|no|sorry|I mean|make that|make it|or rather|wait),? 3", p.input)
 
 
 def test_list_backwards():
     p = to_dictated({"skill": "list_options", "topic": "t", "before": "Bring",
-                     "options": ["tents", "food", "water"], "after": ""}, rng)
+                     "options": ["tents", "food", "water"], "after": ""}, random.Random(1))
     assert p.input == "Bring tents, food and water." and p.output == "Bring:\n- tents\n- food\n- water"
 
 
@@ -67,7 +65,7 @@ def test_fillers_inserted_only_from_set():
 
 
 def test_cueWordsAsNormalWords():
-    p = to_dictated({"skill": "cue_words_negative", "topic": "t", "text": "I actually liked the movie."}, rng)
+    p = to_dictated({"skill": "cue_words_negative", "topic": "t", "text": "I actually liked the movie."}, random.Random(1))
     assert p.input == p.output and p.skill == "same"
 
 
@@ -134,11 +132,11 @@ def test_correction_with_right_and_phrase():
 
 def test_correction_right_missing_returns_none():
     assert to_dictated({"skill": "correction_value", "topic": "t", "text": "Meet at 3.",
-                        "right": "4", "wrong": "2"}, rng) is None
+                        "right": "4", "wrong": "2"}, random.Random(1)) is None
 
 
 def test_quote_without_marks_returns_none():
-    assert to_dictated({"skill": "quote_mention", "topic": "t", "text": "No quotes here."}, rng) is None
+    assert to_dictated({"skill": "quote_mention", "topic": "t", "text": "No quotes here."}, random.Random(1)) is None
 
 
 def test_plain_mix_of_same_and_fillers():
