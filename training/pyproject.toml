@@ -13,7 +13,7 @@ dependencies = []
 dev = ["pytest", "numpy"]
 gen = ["openai"]
 tts = ["kokoro", "soundfile", "scipy", "numpy", "nemo_toolkit[asr]"]
-train = ["torch", "transformers", "peft", "accelerate"]
+train = ["torch", "transformers", "peft", "accelerate", "jinja2"]
 eval = ["llama-cpp-python"]
 
 [tool.setuptools]
