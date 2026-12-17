@@ -14,7 +14,8 @@ let package = Package(
     targets: [
         .target(
             name: "AkouoCore",
-            dependencies: [.product(name: "FluidAudio", package: "FluidAudio")]
+            dependencies: [.product(name: "FluidAudio", package: "FluidAudio")],
+            resources: [.process("Resources")]
         ),
         .executableTarget(name: "AkouoBench", dependencies: ["AkouoCore"]),
         .testTarget(name: "AkouoCoreTests", dependencies: ["AkouoCore"]),
