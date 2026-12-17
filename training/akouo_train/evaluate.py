@@ -20,7 +20,7 @@ class LlamaCppFormatter:
 
     def __init__(self, model_path: str | Path):
         from llama_cpp import Llama
-        self.llm = Llama(model_path=str(model_path), n_ctx=1024, verbose=False)
+        self.llm = Llama(model_path=str(model_path), n_ctx=1024, n_gpu_layers=-1, verbose=False)  # all layers on GPU when built with CUDA
 
     def format(self, text: str) -> str | None:
         prompt = (f"<|im_start|>system\n{SYSTEM_PROMPT}<|im_end|>\n<|im_start|>user\n{text}<|im_end|>\n"
