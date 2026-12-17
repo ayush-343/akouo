@@ -1,0 +1,49 @@
+name: Akouo
+options:
+  deploymentTarget:
+    macOS: "14.0"
+packages:
+  AkouoCore:
+    path: .
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    ARCHS: arm64
+    SWIFT_VERSION: "6.0"
+targets:
+  Akouo:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies:
+      - package: AkouoCore
+        product: AkouoCore
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleName: Akouo
+        CFBundleDisplayName: Akouo
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        NSMicrophoneUsageDescription: "Akouo listens only while you hold the dictation key."
+    entitlements:
+      path: App/Akouo.entitlements
+      properties:
+        com.apple.security.device.audio-input: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.akouo.app
+        PRODUCT_NAME: Akouo
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "Akouo Self-Signed"
+        CODE_SIGN_ENTITLEMENTS: App/Akouo.entitlements
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_APP_SANDBOX: NO
+schemes:
+  Akouo:
+    build:
+      targets:
+        Akouo: all
