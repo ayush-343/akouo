@@ -2,8 +2,12 @@ import AkouoCore
 import Foundation
 
 let args = CommandLine.arguments
+if args.count == 3, args[1] == "asr" {
+    do { try await runASRBench(dir: args[2]) } catch { print("asr failed: \(error)"); exit(1) }
+    exit(0)
+}
 guard args.count == 4, args[1] == "record", let seconds = Double(args[2]) else {
-    print("usage: akouo-bench record <seconds> <out.wav>")
+    print("usage: akouo-bench record <seconds> <out.wav> | asr <dir>")
     exit(2)
 }
 
@@ -12,7 +16,7 @@ do { try recorder.start() } catch {
     print("microphone unavailable")
     exit(1)
 }
-Thread.sleep(forTimeInterval: seconds)
+try? await Task.sleep(for: .seconds(seconds))
 let samples = recorder.stop()
 
 nonisolated(unsafe) var data = Data()
