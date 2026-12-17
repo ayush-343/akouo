@@ -1,17 +1,126 @@
 # Akouo
 
-A native macOS menu-bar dictation app. Hold Fn, speak, release: your words are
-transcribed on-device and pasted at the cursor in any app. Apple Silicon only,
-macOS 14+. No account, no analytics.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform: macOS 14+ Apple Silicon](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-black?logo=apple)](https://github.com/ayush-343/akouo/releases/latest)
+[![Open Weights: Hugging Face](https://img.shields.io/badge/Open%20Weights-Hugging%20Face-FFD21E?logo=huggingface&logoColor=black)](https://huggingface.co/JustCoding343/akouo-cleanup)
+
+**Open-source, open-weights, 100% on-device macOS dictation.**  
+Hold `Fn`, speak, release — your words are transcribed locally on Apple Silicon, optionally cleaned up by a fine-tuned on-device LLM, and pasted straight at your cursor in any app.
+
+No account. No subscription. No cloud. No analytics.
+
+---
+
+## Highlights
+
+- **Fully Open Source & Open Weights**: MIT-licensed native Swift/SwiftUI macOS app, reproducible Python/Colab training pipeline in [`training/`](training/), and open-weight GGUF cleanup models on [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup).
+- **Fast On-Device Speech Recognition**: Powered by **NVIDIA Parakeet TDT 0.6B v2** (CC-BY-4.0) running natively on Apple Silicon via [FluidAudio](https://github.com/FluidInference/FluidAudio).
+- **Optional Smart Formatting (Open Weights)**: Fine-tuned **Qwen3-0.6B** (`akouo-cleanup-v1`, Apache-2.0) running locally via [llama.cpp](https://github.com/ggml-org/llama.cpp) removes filler words, fixes mid-sentence self-corrections, formats spoken lists, and adds quotes — protected by a deterministic **Guard** that prevents hallucinations and over-editing (`0.0%` over-edit on the frozen 500-case exam).
+- **Smooth Loudness-Reactive Voice UI**: Floating borderless glass indicator with a fluid rotating gradient aura and waveform that smoothly expands and contracts with your voice loudness.
+- **Privacy First**: Audio stays on your Mac and is discarded immediately after transcription (unless you opt in to *Keep audio*).
+
+---
+
+## Pipeline Architecture
+
+```mermaid
+flowchart LR
+    A["🎙️ Hold Fn & Speak"] --> B["Parakeet TDT 0.6B v2<br/>(On-Device ASR)"]
+    B --> C{"Cleanup Gate"}
+    C -- "Clean text<br/>(skip LLM)" --> F["📋 Paste at Cursor"]
+    C -- "Needs cleanup" --> D["akouo-cleanup-v1<br/>(Qwen3-0.6B GGUF via llama.cpp)"]
+    D --> E{"Safety Guard<br/>(99.4% pass)"}
+    E -- "Pass" --> F
+    E -- "Fallback" --> F
+```
+
+---
+
+## Open Weights & Models
+
+Every model in Akouo is open-weight and runs locally on Apple Silicon:
+
+| Component | Model | License | Size | Format / Runtime | Source |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Speech-to-Text (ASR)** | NVIDIA Parakeet TDT 0.6B v2 | CC-BY-4.0 | ~600 MB | CoreML / FluidAudio | Downloaded on first launch |
+| **Smart Cleanup (Shipped)** | `akouo-cleanup-v1-Q8_0` (Qwen3-0.6B LoRA) | Apache-2.0 | 610 MB | GGUF (`Q8_0`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) |
+| **Smart Cleanup (Compact)** | `akouo-cleanup-v1-Q4_K_M` (Qwen3-0.6B LoRA) | Apache-2.0 | 378 MB | GGUF (`Q4_K_M`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) |
+
+The entire training recipe — synthetic pair generation, Kokoro TTS → Parakeet ASR noise pairs, LoRA fine-tuning, GGUF quantization, and the frozen 500-case evaluation exam (`shared/exam.jsonl`) — is open source in [`training/`](training/).
+
+---
+
+## Benchmarks (Apple M3, macOS)
+
+All numbers below come directly from [`training/reports/v1-mac.json`](training/reports/v1-mac.json) and [`models/v1/report.json`](models/v1/report.json), measured locally on an **Apple M3** with `llama.cpp b13418`.
+
+### 1. Smart Formatting Accuracy by Skill (`exam.jsonl`, n = 500)
+
+`akouo-cleanup-v1` (`Q8_0`, shipped) jumps overall exact match from **35.2%** (raw ASR baseline) to **92.4%**, with **99.4% guard pass** and **0.0% over-edit** on already-clean sentences.
+
+```mermaid
+xychart-beta
+    title "akouo-cleanup-v1 (Q8_0) Exact Match Accuracy by Skill (%)"
+    x-axis ["Same (No-Op)", "Corrections", "Fillers", "Lists", "Quotes", "Overall", "Raw Baseline"]
+    y-axis "Exact Match (%)" 0 --> 100
+    bar [100.0, 97.0, 92.9, 81.3, 81.0, 92.4, 35.2]
+```
+
+| Skill (`exam.jsonl`) | Cases (`n`) | Raw Baseline | `Q8_0` Exact Match | `Q4_K_M` Exact Match | Guard Pass (`Q8_0`) | Over-Edit |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Same** (preserve clean text) | 176 | 100.0% | **100.0%** | 100.0% | 100.0% | **0.0%** |
+| **Corrections** (self-repairs) | 135 | 0.0% | **97.0%** | 94.8% | 99.3% | **0.0%** |
+| **Fillers** (`um`, `uh`, etc.) | 14 | 0.0% | **92.9%** | 92.9% | 100.0% | **0.0%** |
+| **Lists** (spoken → formatted) | 112 | 0.0% | **81.3%** | 88.4% | 98.2% | **0.0%** |
+| **Quotes** (spoken quotes) | 63 | 0.0% | **81.0%** | 81.0% | 100.0% | **0.0%** |
+| **Overall** | **500** | **35.2%** | **92.4%** | **93.4%** | **99.4%** | **0.0%** |
+
+### 2. End-to-End Audio Latency (20 Audio Fixtures, Apple M3)
+
+Full pipeline latency from audio clip to cleaned text (Parakeet TDT 0.6B v2 + Cleanup Gate + Cleanup Model):
+
+```mermaid
+xychart-beta
+    title "End-to-End Latency on Apple M3 (ms, lower is faster)"
+    x-axis ["Filler Baseline p50", "Q4_K_M p50", "Q8_0 p50", "Filler Baseline p95", "Q4_K_M p95", "Q8_0 p95"]
+    y-axis "Latency (ms)" 0 --> 200
+    bar [55.5, 54.6, 54.0, 58.2, 162.4, 185.0]
+```
+
+| Configuration | Model Size | E2E p50 | E2E p95 | Fixture WER | Exam Guard Pass | Handwritten Guard Pass |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Filler-only baseline** | — | 55.5 ms | 58.2 ms | 4.3% | — | — |
+| **`akouo-cleanup-v1-Q4_K_M`** | 378 MB | 54.6 ms | 162.4 ms | 4.7% | 99.4% | 94.4% |
+| **`akouo-cleanup-v1-Q8_0` (shipped)** | 610 MB | **54.0 ms** | **185.0 ms** | **4.7%** | **99.4%** | **98.6%** |
+
+> Why `Q8_0` is the shipped default: `Q8_0` clears the `>= 98%` guard-pass ship gate on both the frozen exam (`99.4%`) and the out-of-distribution handwritten stress set (`98.6%`), while keeping end-to-end p50 at **54 ms** (p95 **185 ms**).
+
+---
+
+## Comparison with Other macOS Dictation Apps
+
+| Feature | **Akouo** | **Apple Dictation** | **Wispr Flow** | **Superwhisper** | **MacWhisper** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Open Source App** | ✅ MIT | ❌ | ❌ | ❌ | ❌ |
+| **Open-Weight Cleanup Model & Training Code** | ✅ Apache-2.0 | ❌ | ❌ | ❌ | ❌ |
+| **Price** | **Free** | Free (built-in) | Freemium / Paid | Freemium / Paid | Freemium / Paid |
+| **100% On-Device (No Cloud Required)** | ✅ | ✅ (Apple Silicon) | ❌ (Cloud) | ✅ (Local mode) | ✅ |
+| **No Account / No Telemetry** | ✅ | ✅ | ❌ | ✅ | ✅ |
+| **LLM Smart Formatting (Corrections, Lists, Fillers)** | ✅ (Local Qwen3-0.6B) | ❌ Basic punctuation | ✅ (Cloud) | ✅ (Pro / LLM modes) | ⚠️ Limited |
+| **Anti-Hallucination Safety Guard** | ✅ Deterministic Guard | N/A | Proprietary | ❌ | ❌ |
+| **ASR Engine** | Parakeet TDT 0.6B v2 | Apple Speech | Cloud ASR | Whisper / Parakeet | Whisper |
+| **End-to-End p50 Latency (Apple M3)** | **~54 ms** | Low | Network-bound | Varies by model | Varies by model |
+
+---
 
 ## Install
 
-1. Download `Akouo-<version>.dmg` from the [latest release](https://github.com/ayush-343/akouo/releases/latest), open it and drag Akouo to Applications.
+1. Download `Akouo-<version>.dmg` from the [latest release](https://github.com/ayush-343/akouo/releases/latest), open it, and drag **Akouo** to Applications.
 2. Akouo is not notarized (no Apple Developer account), so macOS blocks the first launch. Open Akouo once and dismiss the warning:
 
    ![Gatekeeper warning](docs/images/open-anyway-1.png)
 
-3. Open System Settings, then Privacy & Security, scroll down to the message that Akouo was blocked and click **Open Anyway**:
+3. Open **System Settings → Privacy & Security**, scroll down to the message that Akouo was blocked, and click **Open Anyway**:
 
    ![Open Anyway button](docs/images/open-anyway-2.png)
 
@@ -19,45 +128,51 @@ macOS 14+. No account, no analytics.
 
    ![Final confirmation](docs/images/open-anyway-3.png)
 
-5. Follow the onboarding to grant permissions and download the speech model (one time, about 0.6 GB).
+5. Follow onboarding to grant permissions and download the speech model (one time, ~0.6 GB). You can also enable Smart Formatting in Settings to download `akouo-cleanup-v1` (610 MB).
 
-Akouo updates itself through Sparkle (menu bar, Check for Updates).
+Akouo updates itself through Sparkle (menu bar → *Check for Updates*).
+
+---
 
 ## Permissions
 
 - **Microphone**: to record while you hold the dictation key.
-- **Accessibility**: to detect the Fn key globally and to paste the text at the cursor.
+- **Accessibility**: to detect the `Fn` key globally and paste text at the cursor.
 
-If Fn opens the emoji picker or system dictation, set System Settings, Keyboard, "Press 🌐 key to" to Do Nothing.
+If `Fn` opens the emoji picker or system dictation, set **System Settings → Keyboard → "Press 🌐 key to"** to **Do Nothing**.
+
+---
 
 ## Privacy
 
-No account, no analytics. Audio is processed on-device and discarded (unless you turn on Keep audio).
-Nothing leaves your Mac except the one-time model download and Sparkle update checks.
+No account, no analytics, no telemetry. Audio is processed on-device and discarded immediately (unless you turn on *Keep audio*). Nothing leaves your Mac except the one-time model download and Sparkle update checks.
 
-## Build
+---
+
+## Build from Source
+
+Requires macOS 14+ (Apple Silicon), Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
-swift test                      # core package tests
+swift test                         # core package unit tests
 scripts/make-signing-identity.sh   # once: creates the "Akouo Self-Signed" identity
-scripts/build-app.sh            # generates the Xcode project and builds build/Build/Products/Release/Akouo.app
+scripts/build-app.sh               # generates the Xcode project and builds build/Build/Products/Release/Akouo.app
 ```
 
-`build-app.sh` falls back to ad-hoc signing with a warning if the identity is missing.
-Requires Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
-
-Back up the "Akouo Self-Signed" identity (Keychain Access, export as .p12): rebuilding with a different identity makes macOS forget the Microphone and Accessibility grants.
+`build-app.sh` falls back to ad-hoc signing with a warning if the identity is missing. Back up the `"Akouo Self-Signed"` identity (Keychain Access → export as `.p12`): rebuilding with a different identity makes macOS forget Microphone and Accessibility grants.
 
 Packaging: `scripts/make-dmg.sh` builds `build/Akouo-<version>.dmg`; `scripts/release.sh <version>` also writes the Sparkle `appcast.xml` and prints the `gh release create` command.
 
+---
+
 ## Credits
 
-Speech recognition uses NVIDIA Parakeet TDT 0.6B v2 (CC-BY-4.0) via
-[FluidAudio](https://github.com/FluidInference/FluidAudio). Optional smart
-formatting uses a fine-tuned [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
-(Apache-2.0) running on-device via [llama.cpp](https://github.com/ggml-org/llama.cpp).
-Updates use [Sparkle](https://sparkle-project.org).
+- Speech recognition: **NVIDIA Parakeet TDT 0.6B v2** (CC-BY-4.0) via [FluidAudio](https://github.com/FluidInference/FluidAudio).
+- Smart formatting: Fine-tuned **[Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)** (Apache-2.0) running on-device via [llama.cpp](https://github.com/ggml-org/llama.cpp).
+- Updates: [Sparkle](https://sparkle-project.org).
 
-## Licence
+---
 
-MIT
+## License
+
+MIT — see [LICENSE](LICENSE).
