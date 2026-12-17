@@ -38,7 +38,7 @@ def train(train_path: Path, out_dir: Path, base: str = "Qwen/Qwen3-0.6B", seed: 
     ckpts = out_dir / "checkpoints"
     args = TrainingArguments(
         output_dir=str(ckpts), per_device_train_batch_size=32, gradient_accumulation_steps=2,
-        learning_rate=2e-4, lr_scheduler_type="cosine", num_train_epochs=2, bf16=True,
+        learning_rate=2e-4, lr_scheduler_type="cosine", num_train_epochs=2, bf16=torch.cuda.is_bf16_supported(), fp16=not torch.cuda.is_bf16_supported(),
         save_steps=500, logging_steps=50, seed=seed, report_to=[])
     trainer = Trainer(model=model, args=args, train_dataset=kept,
                       data_collator=DataCollatorForSeq2Seq(tok, label_pad_token_id=-100))
