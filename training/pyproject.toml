@@ -10,9 +10,9 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "numpy"]
 gen = ["openai"]
-tts = ["kokoro", "soundfile", "nemo_toolkit[asr]"]
+tts = ["kokoro", "soundfile", "scipy", "numpy", "nemo_toolkit[asr]"]
 train = ["torch", "transformers", "peft", "accelerate"]
 eval = ["llama-cpp-python"]
 
