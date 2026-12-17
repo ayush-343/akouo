@@ -6,19 +6,34 @@ struct MenuContent: View {
 
     var body: some View {
         Text(status)
+        if controller.permissions.needsOnboarding {
+            Button("Permissions needed…") { controller.showOnboarding() }
+        }
         Divider()
-        Button("Settings…") {}.disabled(true)
+        Button("Settings…") { controller.showSettings() }
+        Button("About Akouo") { controller.showAbout() }
         Button("Quit Akouo") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")
     }
 
     private var status: String {
-        if let p = controller.loadingProgress { return "Loading model… \(Int(p * 100))%" }
+        if controller.modelState == .loading { return "Loading model…" }
+        if case .failed = controller.modelState { return "⚠︎ Model failed to load" }
         if !controller.tapActive { return "⚠︎ Accessibility permission needed" }
         switch controller.phase {
         case .recording: return "Listening…"
         case .processing: return "Transcribing…"
-        default: return "Ready — hold Fn to dictate"
+        default: return "Ready — hold \(controller.settings.trigger.displayName) to dictate"
+        }
+    }
+}
+
+extension TriggerKey {
+    var displayName: String {
+        switch self {
+        case .fn: "Fn"
+        case .rightOption: "Right Option"
+        case .rightCommand: "Right Command"
         }
     }
 }

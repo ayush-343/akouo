@@ -1,49 +1,108 @@
 import SwiftUI
+import AVFoundation
+import ServiceManagement
 import AkouoCore
+
+enum ModelState: Equatable { case loading, ready, failed(String) }
 
 @MainActor final class AppController: ObservableObject {
     @Published private(set) var phase: SessionPhase = .idle
-    @Published private(set) var tapActive = false
-    @Published private(set) var loadingProgress: Double?
+    @Published private(set) var permissions = PermissionState(microphone: .notDetermined, accessibility: .notDetermined, tapActive: false)
+    @Published private(set) var modelState: ModelState = .loading
+    @Published var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
 
     private(set) var recorder: MicrophoneRecorder!
+    private var transcriber: ParakeetTranscriber?
     private var session: DictationSession?
     private var monitor: HotkeyMonitor?
     private var gesture = HotkeyGesture()
     private var sessionObserver: Any?
+    private var pollTimer: Timer?
+    private var windows: [String: NSWindow] = [:]
     let indicator = IndicatorPanel()
 
     var level: Float { recorder?.level ?? 0 }
+    var tapActive: Bool { permissions.tapActive }
 
     init() {
-        recorder = MicrophoneRecorder(onLimitReached: { [weak self] in
-            Task { @MainActor in self?.limitReached() }
-        })
+        settings = AppSettings.load(from: .standard)
+        recorder = makeRecorder()
         indicator.controller = self
-        Task { await start() }
+        refreshPermissions()
+        if permissions.needsOnboarding || !settings.onboardingComplete { showOnboarding() }
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshPermissions() }
+        }
+        Task { await loadModel() }
     }
 
-    private func start() async {
-        loadingProgress = 0
+    // MARK: Model
+
+    func loadModel() async {
+        modelState = .loading
         do {
-            let transcriber = try await ParakeetTranscriber.load { [weak self] p in
-                Task { @MainActor in self?.loadingProgress = p }
-            }
+            // FluidAudio reports no fine-grained progress, so the UI shows an indeterminate spinner.
+            let transcriber = try await ParakeetTranscriber.load { _ in }
             await transcriber.warmUp()
-            let inserter = TextInserter(pasteboard: SystemPasteboard(), keys: SystemKeys(), secure: SystemSecureInput())
-            let session = DictationSession(audio: recorder, transcriber: transcriber,
-                                           cleaner: FillerCleaner(), inserter: inserter)
-            self.session = session
-            sessionObserver = session.$phase.sink { [weak self] in self?.phaseChanged($0) }
+            self.transcriber = transcriber
+            rebuildSession()
+            modelState = .ready
         } catch {
             NSLog("Akouo: model load failed: \(error)")
+            modelState = .failed(error.localizedDescription)
         }
-        loadingProgress = nil
-        let monitor = HotkeyMonitor(trigger: .fn) { [weak self] event in
+    }
+
+    private func makeRecorder() -> MicrophoneRecorder {
+        MicrophoneRecorder(deviceUID: settings.micDeviceUID, onLimitReached: { [weak self] in
+            Task { @MainActor in self?.limitReached() }
+        })
+    }
+
+    private func rebuildSession() {
+        guard let transcriber else { return }
+        recorder = makeRecorder()
+        let inserter = TextInserter(pasteboard: SystemPasteboard(), keys: SystemKeys(), secure: SystemSecureInput())
+        let cleaner = SettingsCleaner()
+        let session = DictationSession(audio: recorder, transcriber: transcriber, cleaner: cleaner, inserter: inserter)
+        session.onSaveAudio = { [weak self] samples in
+            guard self?.settings.keepAudio == true else { return }
+            WAVWriter.saveRecording(samples)
+        }
+        self.session = session
+        sessionObserver = session.$phase.sink { [weak self] in self?.phaseChanged($0) }
+    }
+
+    // MARK: Permissions and hotkey
+
+    func refreshPermissions() {
+        let mic: Permission
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: mic = .granted
+        case .notDetermined: mic = .notDetermined
+        default: mic = .denied
+        }
+        let trusted = AXIsProcessTrusted()
+        if trusted && monitor == nil { startMonitor() }
+        if !trusted && monitor != nil { stopMonitor() }
+        let new = PermissionState(microphone: mic, accessibility: trusted ? .granted : .denied,
+                                  tapActive: trusted && monitor != nil)
+        let wasNeeded = permissions.needsOnboarding
+        permissions = new
+        if settings.onboardingComplete && new.needsOnboarding && !wasNeeded { showOnboarding() }
+    }
+
+    private func startMonitor() {
+        let monitor = HotkeyMonitor(trigger: settings.trigger) { [weak self] event in
             Task { @MainActor in self?.route(event) }
         }
-        tapActive = monitor.start()
-        self.monitor = monitor
+        if monitor.start() { self.monitor = monitor }
+    }
+
+    private func stopMonitor() {
+        monitor?.stop()
+        monitor = nil
+        gesture.reset()
     }
 
     private func route(_ event: HotkeyEvent) {
@@ -63,5 +122,71 @@ import AkouoCore
         case .recording, .processing: break
         }
         indicator.update(for: new)
+    }
+
+    // MARK: Settings
+
+    private func settingsChanged(from old: AppSettings) {
+        settings.save(to: .standard)
+        if settings.trigger != old.trigger { stopMonitor(); refreshPermissions() }
+        if settings.micDeviceUID != old.micDeviceUID { rebuildSession() }
+        if settings.launchAtLogin != old.launchAtLogin {
+            do {
+                if settings.launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch { NSLog("Akouo: launch at login failed: \(error)") }
+        }
+    }
+
+    // MARK: Windows
+
+    func showOnboarding() { show("onboarding", title: "Welcome to Akouo", OnboardingView(controller: self)) }
+    func showSettings() { show("settings", title: "Akouo Settings", SettingsView(controller: self)) }
+    func showAbout() { show("about", title: "About Akouo", AboutView()) }
+
+    private func show<V: View>(_ id: String, title: String, _ view: V) {
+        if let w = windows[id], w.isVisible {
+            w.makeKeyAndOrderFront(nil)
+        } else {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: view))
+            w.title = title
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            windows[id] = w
+            w.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func closeOnboarding() { windows["onboarding"]?.close() }
+}
+
+/// Reads the cleanup setting at call time so toggling it needs no session rebuild.
+private struct SettingsCleaner: Cleaner {
+    func clean(_ text: String) async -> String {
+        AppSettings.load(from: .standard).cleanupEnabled ? await FillerCleaner().clean(text) : text
+    }
+}
+
+enum WAVWriter {
+    static var recordingsFolder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Akouo/recordings", isDirectory: true)
+    }
+
+    /// 16 kHz mono 16-bit PCM.
+    static func saveRecording(_ samples: [Float]) {
+        let pcm = samples.map { Int16(max(-1, min(1, $0)) * Float(Int16.max)) }
+        var data = Data()
+        func put<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: Array("RIFF".utf8)); put(UInt32(36 + pcm.count * 2))
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); put(UInt32(16)); put(UInt16(1)); put(UInt16(1))
+        put(UInt32(16000)); put(UInt32(32000)); put(UInt16(2)); put(UInt16(16))
+        data.append(contentsOf: Array("data".utf8)); put(UInt32(pcm.count * 2))
+        for s in pcm { put(s) }
+        let folder = recordingsFolder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        try? data.write(to: folder.appendingPathComponent("\(name).wav"))
     }
 }
