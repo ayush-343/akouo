@@ -116,18 +116,9 @@ xychart-beta
 ## Install
 
 1. Download `Akouo-<version>.dmg` from the [latest release](https://github.com/ayush-343/akouo/releases/latest), open it, and drag **Akouo** to Applications.
-2. Akouo is not notarized (no Apple Developer account), so macOS blocks the first launch. Open Akouo once and dismiss the warning:
-
-   ![Gatekeeper warning](docs/images/open-anyway-1.png)
-
-3. Open **System Settings → Privacy & Security**, scroll down to the message that Akouo was blocked, and click **Open Anyway**:
-
-   ![Open Anyway button](docs/images/open-anyway-2.png)
-
-4. Confirm with your password or Touch ID, then click **Open** in the final dialog:
-
-   ![Final confirmation](docs/images/open-anyway-3.png)
-
+2. Akouo is not notarized (no Apple Developer account), so macOS blocks the first launch. Open Akouo once and dismiss the warning.
+3. Open **System Settings → Privacy & Security**, scroll down to the message that Akouo was blocked, and click **Open Anyway**.
+4. Confirm with your password or Touch ID, then click **Open** in the final dialog.
 5. Follow onboarding to grant permissions and download the speech model (one time, ~0.6 GB). You can also enable Smart Formatting in Settings to download `akouo-cleanup-v1` (610 MB).
 
 Akouo updates itself through Sparkle (menu bar → *Check for Updates*).
