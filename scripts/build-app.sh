@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IDENTITY="Akouo Self-Signed"
-if security find-identity -v -p codesigning | grep -q "$IDENTITY"; then
+identities="$(security find-identity -v -p codesigning || true)"
+if grep -q "$IDENTITY" <<<"$identities"; then
   SIGN="$IDENTITY"
 else
   SIGN="-"
