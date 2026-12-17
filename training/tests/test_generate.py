@@ -97,11 +97,11 @@ def test_generate_disables_thinking_and_seeds(tmp_path):
     generate(c, "m", tmp_path / "raw.jsonl")
     assert all(k["extra_body"]["chat_template_kwargs"]["enable_thinking"] is False for k in c.calls)
     assert all(k["temperature"] == 0.9 and k["model"] == "m" for k in c.calls)
-    seeds = [k["seed"] for k in c.calls]
+    seeds = sorted(k["seed"] for k in c.calls)
     assert len(set(seeds)) > len(seeds) * 0.99
     c2 = FakeClient()
     generate(c2, "m", tmp_path / "raw2.jsonl")
-    assert [k["seed"] for k in c2.calls] == seeds
+    assert sorted(k["seed"] for k in c2.calls) == seeds
 
 
 def test_generate_row_shapes(tmp_path):

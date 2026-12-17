@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .skills import SKILL_PROMPTS, parse_reply
@@ -31,11 +32,12 @@ def _existing_keys(path: Path) -> set[str]:
 
 
 def generate(client, model: str, out_path: Path, per_call: int = 10, calls_per_pair: int = 1,
-             seed: int = 1, done: set[str] | None = None) -> int:
+             seed: int = 1, done: set[str] | None = None, workers: int = 32) -> int:
     """Append rows for every (skill, topic, call) not already done; return rows written.
 
     Resume key is "skill|topic|call", read from out_path and merged with `done`.
     A call whose reply has no usable rows writes nothing and is retried next run.
+    `workers` requests run concurrently so vLLM can batch them; rows are written in job order.
     """
     out_path.parent.mkdir(parents=True, exist_ok=True)
     skip = _existing_keys(out_path) | (done or set())
@@ -49,22 +51,28 @@ def generate(client, model: str, out_path: Path, per_call: int = 10, calls_per_p
     with out_path.open("a", encoding="utf-8") as f:
         if needs_newline:
             f.write("\n")
-        for skill, prompt in SKILL_PROMPTS.items():
-            for topic in TRAIN_TOPICS + TEST_TOPICS:
-                for call in range(calls_per_pair):
-                    key = row_key(skill, topic, call)
-                    if key in skip:
-                        continue
-                    resp = client.chat.completions.create(
-                        model=model,
-                        messages=[{"role": "user", "content": prompt.template.format(n=per_call, topic=topic)}],
-                        temperature=0.9,
-                        seed=_call_seed(seed, key),
-                        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-                    )
-                    for row in parse_reply(prompt, resp.choices[0].message.content or ""):
-                        f.write(json.dumps({"skill": skill, "topic": topic, "call": call, **row},
-                                           ensure_ascii=False) + "\n")
-                        written += 1
-                    f.flush()
+        jobs = [(skill, prompt, topic, call)
+                for skill, prompt in SKILL_PROMPTS.items()
+                for topic in TRAIN_TOPICS + TEST_TOPICS
+                for call in range(calls_per_pair)
+                if row_key(skill, topic, call) not in skip]
+
+        def ask(job):
+            skill, prompt, topic, call = job
+            resp = client.chat.completions.create(
+                model=model,
+                messages=[{"role": "user", "content": prompt.template.format(n=per_call, topic=topic)}],
+                temperature=0.9,
+                seed=_call_seed(seed, row_key(skill, topic, call)),
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+            )
+            return resp.choices[0].message.content or ""
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for (skill, prompt, topic, call), text in zip(jobs, pool.map(ask, jobs)):
+                for row in parse_reply(prompt, text):
+                    f.write(json.dumps({"skill": skill, "topic": topic, "call": call, **row},
+                                       ensure_ascii=False) + "\n")
+                    written += 1
+                f.flush()
     return written
