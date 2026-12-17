@@ -110,3 +110,41 @@ def test_generate_row_shapes(tmp_path):
     rows = _rows(out)
     assert all({"skill", "topic", "call"} <= r.keys() for r in rows)
     assert any(r["skill"] == "list_steps" and "steps" in r for r in rows)
+
+
+def test_parse_drops_commentary_and_stray_quotes():
+    plain = SKILL_PROMPTS["plain"]
+    assert parse_reply(plain, 'Here are 10 sentences:\nCall me.\nHe said "hi" to me.') == [{"text": "Call me."}]
+    assert parse_reply(SKILL_PROMPTS["quote_mention"], 'Type "yes" now.') == [{"text": 'Type "yes" now.'}]
+
+
+def test_generate_resume_survives_partial_line(tmp_path):
+    out, c = tmp_path / "raw.jsonl", FakeClient()
+    generate(c, "m", out)
+    n = len(_rows(out))
+    with out.open("a") as f:
+        f.write('{"skill": "plain", "top')  # interrupted write, no newline
+    c2 = FakeClient()
+    assert generate(c2, "m", out, calls_per_pair=2) > 0
+    good = [json.loads(l) for l in out.read_text().splitlines() if l.endswith("}")]
+    assert len(good) > n and {r["call"] for r in good} == {0, 1}
+    assert len(c2.calls) == 8 * (len(TRAIN_TOPICS) + 8)  # only call index 1
+
+
+def test_zero_row_reply_writes_nothing_and_is_retried(tmp_path):
+    out, c = tmp_path / "raw.jsonl", FakeClient()
+    orig, bad = c._create, []
+
+    def create(**kw):
+        if "JSON" in kw["messages"][0]["content"]:
+            bad.append(1)
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="not json"))])
+        return orig(**kw)
+
+    c.chat.completions.create = create
+    generate(c, "m", out)
+    assert not any(r["skill"] in ("list_options", "list_steps", "correction_value", "correction_phrase") for r in _rows(out))
+    assert len(bad) == 4 * (len(TRAIN_TOPICS) + 8)
+    bad.clear()
+    generate(c, "m", out)
+    assert len(bad) == 4 * (len(TRAIN_TOPICS) + 8)

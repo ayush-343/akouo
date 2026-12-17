@@ -22,8 +22,11 @@ def _existing_keys(path: Path) -> set[str]:
     keys = set()
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip():
-            r = json.loads(line)
-            keys.add(row_key(r["skill"], r["topic"], r["call"]))
+            try:
+                r = json.loads(line)
+                keys.add(row_key(r["skill"], r["topic"], r["call"]))
+            except (ValueError, KeyError, TypeError):
+                continue  # half-written line from an interrupted run
     return keys
 
 
@@ -37,7 +40,15 @@ def generate(client, model: str, out_path: Path, per_call: int = 10, calls_per_p
     out_path.parent.mkdir(parents=True, exist_ok=True)
     skip = _existing_keys(out_path) | (done or set())
     written = 0
+    if out_path.exists() and out_path.stat().st_size:
+        with out_path.open("rb") as f:
+            f.seek(-1, 2)
+            needs_newline = f.read(1) != b"\n"
+    else:
+        needs_newline = False
     with out_path.open("a", encoding="utf-8") as f:
+        if needs_newline:
+            f.write("\n")
         for skill, prompt in SKILL_PROMPTS.items():
             for topic in TRAIN_TOPICS + TEST_TOPICS:
                 for call in range(calls_per_pair):

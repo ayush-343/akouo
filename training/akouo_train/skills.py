@@ -95,6 +95,9 @@ _NUMBERING = re.compile(r"^\s*(?:\d+[.)]|[-*•])\s+")
 _CURLY = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'"})
 
 
+_NO_QUOTES = frozenset({"plain", "quote_names_negative", "cue_words_negative"})
+
+
 def _clean_line(line: str) -> str:
     line = _NUMBERING.sub("", line.strip()).translate(_CURLY).strip()
     if len(line) >= 2 and line[0] == '"' and line[-1] == '"' and line.count('"') == 2:
@@ -141,6 +144,10 @@ def parse_reply(prompt: SkillPrompt, text: str) -> list[dict]:
         if not line:
             continue
         if prompt.output == "lines":
+            if line.endswith(":"):
+                continue
+            if prompt.name in _NO_QUOTES and '"' in line:
+                continue
             rows.append({"text": line})
             continue
         try:
