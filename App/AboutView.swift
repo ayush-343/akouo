@@ -19,8 +19,13 @@ struct AboutView: View {
             Text("Runs on-device with FluidAudio.")
             Link("github.com/FluidInference/FluidAudio",
                  destination: URL(string: "https://github.com/FluidInference/FluidAudio")!)
+            Divider()
+            Text("Smart formatting: fine-tuned Qwen3-0.6B by Alibaba Cloud, licensed Apache-2.0, running on llama.cpp.")
+                .multilineTextAlignment(.center)
+            Link("huggingface.co/Qwen/Qwen3-0.6B",
+                 destination: URL(string: "https://huggingface.co/Qwen/Qwen3-0.6B")!)
         }
         .padding(24)
-        .frame(width: 380, height: 330)
+        .frame(width: 380, height: 390)
     }
 }

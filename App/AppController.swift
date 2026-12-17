@@ -6,10 +6,19 @@ import Sparkle
 
 enum ModelState: Equatable { case loading, ready, failed(String) }
 
+enum CleanupModelState: Equatable {
+    case notInstalled
+    case downloading(Double)
+    case loading
+    case ready(ModelManifest)
+    case failed(String)
+}
+
 @MainActor final class AppController: ObservableObject {
     @Published private(set) var phase: SessionPhase = .idle
     @Published private(set) var permissions = PermissionState(microphone: .notDetermined, accessibility: .notDetermined, tapActive: false)
     @Published private(set) var modelState: ModelState = .loading
+    @Published private(set) var cleanupModelState: CleanupModelState = .notInstalled
     @Published var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
 
     private(set) var recorder: MicrophoneRecorder!
@@ -20,6 +29,8 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
     private var sessionObserver: Any?
     private var pollTimer: Timer?
     private var windows: [String: NSWindow] = [:]
+    private let cleanupStore = CleanupModelStore()
+    private let cleanerRouter = CleanerRouter()
     let indicator = IndicatorPanel()
     /// nil until a real Sparkle public key replaces the placeholder in project.yml.
     let updater: SPUStandardUpdaterController? = {
@@ -45,6 +56,7 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
             Task { @MainActor in self?.refreshPermissions() }
         }
         Task { await loadModel() }
+        Task { await loadCleanupModelIfInstalled() }
     }
 
     // MARK: Model
@@ -64,6 +76,53 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
         }
     }
 
+    func loadCleanupModelIfInstalled() async {
+        guard let (url, manifest) = cleanupStore.installed() else {
+            cleanupModelState = .notInstalled
+            await cleanerRouter.setQwen(nil)
+            return
+        }
+        await loadCleanupModel(url: url, manifest: manifest)
+    }
+
+    func downloadCleanupModel() async {
+        switch cleanupModelState {
+        case .downloading, .loading: return
+        default: break
+        }
+        cleanupModelState = .downloading(0)
+        do {
+            let (url, manifest) = try await cleanupStore.download { [weak self] fraction in
+                Task { @MainActor [weak self] in
+                    if case .downloading = self?.cleanupModelState {
+                        self?.cleanupModelState = .downloading(fraction)
+                    }
+                }
+            }
+            await loadCleanupModel(url: url, manifest: manifest)
+        } catch {
+            NSLog("Akouo: cleanup model download failed: \(error)")
+            cleanupModelState = .failed(error.localizedDescription)
+        }
+    }
+
+    private func loadCleanupModel(url: URL, manifest: ModelManifest) async {
+        cleanupModelState = .loading
+        do {
+            let cleaner = try await Task.detached(priority: .userInitiated) {
+                let q = try QwenCleaner(modelURL: url, manifest: manifest)
+                await q.warmUp()
+                return q
+            }.value
+            await cleanerRouter.setQwen(cleaner)
+            cleanupModelState = .ready(manifest)
+        } catch {
+            NSLog("Akouo: cleanup model load failed: \(error)")
+            await cleanerRouter.setQwen(nil)
+            cleanupModelState = .failed(error.localizedDescription)
+        }
+    }
+
     private func makeRecorder() -> MicrophoneRecorder {
         MicrophoneRecorder(deviceUID: settings.micDeviceUID, onLimitReached: { [weak self] in
             Task { @MainActor in self?.limitReached() }
@@ -75,8 +134,7 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
         cancelActiveDictation()
         recorder = makeRecorder()
         let inserter = TextInserter(pasteboard: SystemPasteboard(), keys: SystemKeys(), secure: SystemSecureInput())
-        let cleaner = SettingsCleaner()
-        let session = DictationSession(audio: recorder, transcriber: transcriber, cleaner: cleaner, inserter: inserter)
+        let session = DictationSession(audio: recorder, transcriber: transcriber, cleaner: cleanerRouter, inserter: inserter)
         session.onSaveAudio = { [weak self] samples in
             guard self?.settings.keepAudio == true else { return }
             Task.detached(priority: .utility) { WAVWriter.saveRecording(samples) }
@@ -157,9 +215,9 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
 
     // MARK: Windows
 
-    func showOnboarding() { show("onboarding", title: "Welcome to Akouo", size: NSSize(width: 440, height: 300), OnboardingView(controller: self)) }
-    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 420, height: 330), SettingsView(controller: self)) }
-    func showAbout() { show("about", title: "About Akouo", size: NSSize(width: 380, height: 330), AboutView()) }
+    func showOnboarding() { show("onboarding", title: "Welcome to Akouo", size: NSSize(width: 440, height: 360), OnboardingView(controller: self)) }
+    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 420, height: 390), SettingsView(controller: self)) }
+    func showAbout() { show("about", title: "About Akouo", size: NSSize(width: 380, height: 390), AboutView()) }
 
     private func show<V: View>(_ id: String, title: String, size: NSSize, _ view: V) {
         if let w = windows[id], w.isVisible {
@@ -182,10 +240,24 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
     func closeOnboarding() { windows["onboarding"]?.close() }
 }
 
-/// Reads the cleanup setting at call time so toggling it needs no session rebuild.
-private struct SettingsCleaner: Cleaner {
+/// Routes cleanup dynamically: Passthrough when off, QwenCleaner when installed, FillerCleaner otherwise.
+private actor CleanerRouter: Cleaner {
+    private var qwen: QwenCleaner?
+    private let filler = FillerCleaner()
+    private let passthrough = PassthroughCleaner()
+
+    func setQwen(_ cleaner: QwenCleaner?) {
+        self.qwen = cleaner
+    }
+
     func clean(_ text: String) async -> String {
-        AppSettings.load(from: .standard).cleanupEnabled ? await FillerCleaner().clean(text) : text
+        guard AppSettings.load(from: .standard).cleanupEnabled else {
+            return await passthrough.clean(text)
+        }
+        if let qwen {
+            return await qwen.clean(text)
+        }
+        return await filler.clean(text)
     }
 }
 

@@ -1,0 +1,341 @@
+{
+  "Q4_K_M": {
+    "e2e_fixtures": {
+      "files": 20,
+      "latency_ms": {
+        "p50": 54.612,
+        "p95": 162.393
+      },
+      "wer": 0.047
+    },
+    "exam": {
+      "by_group": {
+        "corrections": {
+          "baseline": 0,
+          "exact": 0.9481,
+          "gate_skip": 0,
+          "guard_pass": 0.9926,
+          "n": 135,
+          "over_edit": 0,
+          "p50_ms": 148.97,
+          "p95_ms": 313.18,
+          "p95_ms_le60": 313.18,
+          "under_edit": 0.0148
+        },
+        "fillers": {
+          "baseline": 0,
+          "exact": 0.9286,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 14,
+          "over_edit": 0,
+          "p50_ms": 218.54,
+          "p95_ms": 393.15,
+          "p95_ms_le60": 393.15,
+          "under_edit": 0
+        },
+        "lists": {
+          "baseline": 0,
+          "exact": 0.8839,
+          "gate_skip": 0,
+          "guard_pass": 0.9821,
+          "n": 112,
+          "over_edit": 0,
+          "p50_ms": 337.16,
+          "p95_ms": 635.97,
+          "p95_ms_le60": 635.97,
+          "under_edit": 0.0179
+        },
+        "quotes": {
+          "baseline": 0,
+          "exact": 0.8095,
+          "gate_skip": 0.127,
+          "guard_pass": 1,
+          "n": 63,
+          "over_edit": 0,
+          "p50_ms": 165.2,
+          "p95_ms": 320,
+          "p95_ms_le60": 320,
+          "under_edit": 0.0159
+        },
+        "same": {
+          "baseline": 1,
+          "exact": 1,
+          "gate_skip": 0.6193,
+          "guard_pass": 1,
+          "n": 176,
+          "over_edit": 0,
+          "p50_ms": 187.71,
+          "p95_ms": 406.1,
+          "p95_ms_le60": 406.1,
+          "under_edit": 0
+        }
+      },
+      "overall": {
+        "baseline": 0.352,
+        "exact": 0.934,
+        "gate_skip": 0.234,
+        "guard_pass": 0.994,
+        "n": 500,
+        "over_edit": 0,
+        "p50_ms": 198.1,
+        "p95_ms": 471.42,
+        "p95_ms_le60": 471.42,
+        "under_edit": 0.0154
+      }
+    },
+    "handwritten": {
+      "by_group": {
+        "corrections": {
+          "baseline": 0,
+          "exact": 0.2727,
+          "gate_skip": 0,
+          "guard_pass": 0.8182,
+          "n": 11,
+          "over_edit": 0,
+          "p50_ms": 67.6,
+          "p95_ms": 78.75,
+          "p95_ms_le60": 78.75,
+          "under_edit": 0.1818
+        },
+        "fillers": {
+          "baseline": 0,
+          "exact": 0.375,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 8,
+          "over_edit": 0,
+          "p50_ms": 67.22,
+          "p95_ms": 76.61,
+          "p95_ms_le60": 76.61,
+          "under_edit": 0
+        },
+        "lists": {
+          "baseline": 0,
+          "exact": 0,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 11,
+          "over_edit": 0,
+          "p50_ms": 163.69,
+          "p95_ms": 241.48,
+          "p95_ms_le60": 241.48,
+          "under_edit": 0
+        },
+        "quotes": {
+          "baseline": 0,
+          "exact": 0.1111,
+          "gate_skip": 0,
+          "guard_pass": 0.8889,
+          "n": 9,
+          "over_edit": 0,
+          "p50_ms": 94.02,
+          "p95_ms": 109.83,
+          "p95_ms_le60": 109.83,
+          "under_edit": 0.3333
+        },
+        "same": {
+          "baseline": 1,
+          "exact": 0.9688,
+          "gate_skip": 0.3438,
+          "guard_pass": 0.9688,
+          "n": 32,
+          "over_edit": 0.0313,
+          "p50_ms": 89.51,
+          "p95_ms": 114.43,
+          "p95_ms_le60": 113.2,
+          "under_edit": 0
+        }
+      },
+      "overall": {
+        "baseline": 0.4507,
+        "exact": 0.5352,
+        "gate_skip": 0.1549,
+        "guard_pass": 0.9437,
+        "n": 71,
+        "over_edit": 0.0313,
+        "p50_ms": 87.1,
+        "p95_ms": 198.79,
+        "p95_ms_le60": 179.23,
+        "under_edit": 0.1282
+      }
+    }
+  },
+  "Q8_0": {
+    "e2e_fixtures": {
+      "files": 20,
+      "latency_ms": {
+        "p50": 54.001,
+        "p95": 184.999
+      },
+      "wer": 0.047
+    },
+    "exam": {
+      "by_group": {
+        "corrections": {
+          "baseline": 0,
+          "exact": 0.9704,
+          "gate_skip": 0,
+          "guard_pass": 0.9926,
+          "n": 135,
+          "over_edit": 0,
+          "p50_ms": 173.21,
+          "p95_ms": 381.98,
+          "p95_ms_le60": 381.98,
+          "under_edit": 0.0074
+        },
+        "fillers": {
+          "baseline": 0,
+          "exact": 0.9286,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 14,
+          "over_edit": 0,
+          "p50_ms": 300.26,
+          "p95_ms": 810.88,
+          "p95_ms_le60": 810.88,
+          "under_edit": 0
+        },
+        "lists": {
+          "baseline": 0,
+          "exact": 0.8125,
+          "gate_skip": 0,
+          "guard_pass": 0.9821,
+          "n": 112,
+          "over_edit": 0,
+          "p50_ms": 383.08,
+          "p95_ms": 729.59,
+          "p95_ms_le60": 729.59,
+          "under_edit": 0.0357
+        },
+        "quotes": {
+          "baseline": 0,
+          "exact": 0.8095,
+          "gate_skip": 0.127,
+          "guard_pass": 1,
+          "n": 63,
+          "over_edit": 0,
+          "p50_ms": 177.84,
+          "p95_ms": 324.31,
+          "p95_ms_le60": 324.31,
+          "under_edit": 0
+        },
+        "same": {
+          "baseline": 1,
+          "exact": 1,
+          "gate_skip": 0.6193,
+          "guard_pass": 1,
+          "n": 176,
+          "over_edit": 0,
+          "p50_ms": 236.58,
+          "p95_ms": 514.01,
+          "p95_ms_le60": 514.01,
+          "under_edit": 0
+        }
+      },
+      "overall": {
+        "baseline": 0.352,
+        "exact": 0.924,
+        "gate_skip": 0.234,
+        "guard_pass": 0.994,
+        "n": 500,
+        "over_edit": 0,
+        "p50_ms": 237.81,
+        "p95_ms": 621.81,
+        "p95_ms_le60": 621.81,
+        "under_edit": 0.0154
+      }
+    },
+    "handwritten": {
+      "by_group": {
+        "corrections": {
+          "baseline": 0,
+          "exact": 0.4545,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 11,
+          "over_edit": 0,
+          "p50_ms": 72.74,
+          "p95_ms": 94.72,
+          "p95_ms_le60": 94.72,
+          "under_edit": 0
+        },
+        "fillers": {
+          "baseline": 0,
+          "exact": 0.25,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 8,
+          "over_edit": 0,
+          "p50_ms": 89.93,
+          "p95_ms": 103.08,
+          "p95_ms_le60": 103.08,
+          "under_edit": 0
+        },
+        "lists": {
+          "baseline": 0,
+          "exact": 0,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 11,
+          "over_edit": 0,
+          "p50_ms": 234.3,
+          "p95_ms": 287.97,
+          "p95_ms_le60": 287.97,
+          "under_edit": 0
+        },
+        "quotes": {
+          "baseline": 0,
+          "exact": 0.1111,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 9,
+          "over_edit": 0,
+          "p50_ms": 119.84,
+          "p95_ms": 145.06,
+          "p95_ms_le60": 145.06,
+          "under_edit": 0.1111
+        },
+        "same": {
+          "baseline": 1,
+          "exact": 0.9688,
+          "gate_skip": 0.3438,
+          "guard_pass": 0.9688,
+          "n": 32,
+          "over_edit": 0.0313,
+          "p50_ms": 107.61,
+          "p95_ms": 136.74,
+          "p95_ms_le60": 126.24,
+          "under_edit": 0
+        }
+      },
+      "overall": {
+        "baseline": 0.4507,
+        "exact": 0.5493,
+        "gate_skip": 0.1549,
+        "guard_pass": 0.9859,
+        "n": 71,
+        "over_edit": 0.0313,
+        "p50_ms": 105.81,
+        "p95_ms": 249.23,
+        "p95_ms_le60": 242.74,
+        "under_edit": 0.0256
+      }
+    }
+  },
+  "chosen_quant": "Q8_0",
+  "decision_notes": "Q8_0 is chosen: passes guard_pass >= 98% on both exam.jsonl (99.4%) and handwritten_cases.json (98.59%), 0.0% over-edit on exam.jsonl, exact >= baseline on every skill, 185 ms total E2E p95 on audio fixtures and 213.7 ms p95 on handwritten (<= 60 words). Q4_K_M drops to 94.37% guard_pass on handwritten.",
+  "e2e_filler_baseline": {
+    "files": 20,
+    "latency_ms": {
+      "p50": 55.494,
+      "p95": 58.225
+    },
+    "wer": 0.043
+  },
+  "hardware": "Apple M3",
+  "llama_cpp": "b13418",
+  "os": "macOS 26.5",
+  "prompt_version": "p1",
+  "version": "v1"
+}

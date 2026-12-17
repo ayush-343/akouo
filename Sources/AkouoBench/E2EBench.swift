@@ -5,17 +5,29 @@ struct NoOpInserter: TextInserting {
     func insert(_ text: String) async -> InsertResult { .pasted }
 }
 
-@MainActor func runE2EBench(dir: String) async throws {
+@MainActor func runE2EBench(dir: String, modelPath: String? = nil) async throws {
     let base = URL(fileURLWithPath: dir)
     let wavs = try FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "wav" }.sorted { $0.path < $1.path }
     let t = try await ParakeetTranscriber.load { _ in }
     await t.warmUp()
+
+    let cleaner: any Cleaner
+    if let modelPath {
+        let url = URL(fileURLWithPath: modelPath)
+        let manifest = try ModelManifest.load(from: url.deletingLastPathComponent().appendingPathComponent("manifest.json"))
+        let qwen = try QwenCleaner(modelURL: url, manifest: manifest)
+        await qwen.warmUp()
+        cleaner = qwen
+    } else {
+        cleaner = FillerCleaner()
+    }
+
     var wers: [Double] = [], lat: [Double] = []
     for wav in wavs {
         let ref = try String(contentsOf: wav.deletingPathExtension().appendingPathExtension("txt"), encoding: .utf8)
         let session = DictationSession(audio: FileAudioSource(samples: try WAVReader.read(wav)),
-                                       transcriber: t, cleaner: FillerCleaner(), inserter: NoOpInserter())
+                                       transcriber: t, cleaner: cleaner, inserter: NoOpInserter())
         await session.handle(.arm)
         let start = ContinuousClock.now
         await session.handle(.finish)

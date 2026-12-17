@@ -6,12 +6,23 @@ if args.count == 3, args[1] == "asr" {
     do { try await runASRBench(dir: args[2]) } catch { print("asr failed: \(error)"); exit(1) }
     exit(0)
 }
-if args.count == 3, args[1] == "e2e" {
-    do { try await runE2EBench(dir: args[2]) } catch { print("e2e failed: \(error)"); exit(1) }
+if args.count >= 3, args[1] == "e2e" {
+    var modelPath: String? = nil
+    if args.count == 5, args[3] == "--model" {
+        modelPath = args[4]
+    } else if args.count != 3 {
+        print("usage: akouo-bench e2e <dir> [--model <gguf>]")
+        exit(2)
+    }
+    do { try await runE2EBench(dir: args[2], modelPath: modelPath) } catch { print("e2e failed: \(error)"); exit(1) }
+    exit(0)
+}
+if args.count >= 2, args[1] == "cleanup" {
+    do { try await runCleanupBench(args: Array(args.dropFirst(2))) } catch { print("cleanup failed: \(error)"); exit(1) }
     exit(0)
 }
 guard args.count == 4, args[1] == "record", let seconds = Double(args[2]) else {
-    print("usage: akouo-bench record <seconds> <out.wav> | asr <dir> | e2e <dir>")
+    print("usage: akouo-bench record <seconds> <out.wav> | asr <dir> | e2e <dir> [--model <gguf>] | cleanup <jsonl|json> [--model <gguf>] | cleanup --compare <a.json> <b.json>")
     exit(2)
 }
 

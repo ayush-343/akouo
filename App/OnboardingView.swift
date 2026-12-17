@@ -33,7 +33,7 @@ struct OnboardingView: View {
             }
         }
         .padding(24)
-        .frame(width: 440, height: 300, alignment: .topLeading)
+        .frame(width: 440, height: 360, alignment: .topLeading)
     }
 
     private var microphone: some View {
@@ -75,7 +75,7 @@ struct OnboardingView: View {
     }
 
     private var model: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("4. Speech model").font(.title2.bold())
             switch controller.modelState {
             case .loading:
@@ -89,11 +89,49 @@ struct OnboardingView: View {
                 Button("Retry") { Task { await controller.loadModel() } }
             case .ready:
                 Text("Try it: hold \(controller.settings.trigger.displayName) and say something.")
-                TextField("Your dictation appears here", text: $tryText, axis: .vertical).lineLimit(3...5)
+                TextField("Your dictation appears here", text: $tryText, axis: .vertical).lineLimit(2...4)
+                Divider()
+                smartFormattingSection
                 Button("Done") {
                     controller.settings.onboardingComplete = true
                     controller.closeOnboarding()
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var smartFormattingSection: some View {
+        switch controller.cleanupModelState {
+        case .notInstalled:
+            VStack(alignment: .leading, spacing: 4) {
+                Button("Download smart formatting (≈ 0.6 GB)") {
+                    Task { await controller.downloadCleanupModel() }
+                }
+                Text("Optional: adds quotes, lists, and self-corrections on-device.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        case .downloading(let progress):
+            VStack(alignment: .leading, spacing: 4) {
+                ProgressView(value: progress)
+                Text("Downloading smart formatting… \(Int(progress * 100))%")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        case .loading:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Loading smart formatting…").font(.footnote).foregroundStyle(.secondary)
+            }
+        case .ready(let manifest):
+            Text("Smart formatting ready (\(manifest.version), \(manifest.quant)).")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Smart formatting failed: \(message)").font(.footnote).foregroundStyle(.red)
+                Button("Retry download") { Task { await controller.downloadCleanupModel() } }
             }
         }
     }

@@ -8,7 +8,9 @@ public enum QwenCleanerError: Error, Sendable {
 }
 
 private let llamaBackendOnce: Void = {
-    llama_log_set({ _, _, _ in }, nil)
+    if ProcessInfo.processInfo.environment["AKOUO_LLAMA_VERBOSE"] == nil {
+        llama_log_set({ _, _, _ in }, nil)
+    }
     llama_backend_init()
 }()
 
@@ -61,7 +63,7 @@ public actor QwenCleaner: Cleaner {
         try manifest.validate(modelFile: modelURL)
 
         var modelParams = llama_model_default_params()
-        modelParams.n_gpu_layers = 99
+        modelParams.n_gpu_layers = -1
 
         guard let loadedModel = llama_model_load_from_file(modelURL.path, modelParams) else {
             throw QwenCleanerError.modelLoadFailed(modelURL.path)
@@ -71,12 +73,14 @@ public actor QwenCleaner: Cleaner {
             throw QwenCleanerError.modelLoadFailed("Failed to read vocab from \(modelURL.path)")
         }
 
-        let contextSize: Int32 = 2048
+        let contextSize: Int32 = 1024
         let batchSize: Int32 = 512
         var ctxParams = llama_context_default_params()
         ctxParams.n_ctx = UInt32(contextSize)
         ctxParams.n_batch = UInt32(batchSize)
         ctxParams.n_ubatch = UInt32(batchSize)
+        ctxParams.offload_kqv = true
+        ctxParams.op_offload = true
         let threads = Int32(max(1, min(4, ProcessInfo.processInfo.activeProcessorCount)))
         ctxParams.n_threads = threads
         ctxParams.n_threads_batch = threads

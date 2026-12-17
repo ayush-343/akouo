@@ -53,7 +53,10 @@ Packaging: `scripts/make-dmg.sh` builds `build/Akouo-<version>.dmg`; `scripts/re
 ## Credits
 
 Speech recognition uses NVIDIA Parakeet TDT 0.6B v2 (CC-BY-4.0) via
-[FluidAudio](https://github.com/FluidInference/FluidAudio). Updates use [Sparkle](https://sparkle-project.org).
+[FluidAudio](https://github.com/FluidInference/FluidAudio). Optional smart
+formatting uses a fine-tuned [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
+(Apache-2.0) running on-device via [llama.cpp](https://github.com/ggml-org/llama.cpp).
+Updates use [Sparkle](https://sparkle-project.org).
 
 ## Licence
 
