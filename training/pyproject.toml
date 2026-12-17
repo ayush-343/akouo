@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "akouo-train"
+version = "0.1.0"
+description = "Synthetic data and fine-tuning pipeline for the Akouo cleanup model"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest", "numpy"]
+gen = ["openai"]
+tts = ["kokoro>=0.9", "soundfile", "scipy", "numpy", "nemo_toolkit[asr]"]
+train = ["torch", "transformers", "peft", "accelerate", "jinja2"]
+eval = ["llama-cpp-python"]
+
+[tool.setuptools]
+packages = ["akouo_train"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

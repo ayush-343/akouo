@@ -1,0 +1,416 @@
+[
+  {
+    "input": "Send the report to Priya by Friday.",
+    "output": "Send the report to Priya by Friday.",
+    "ok": true,
+    "why": "unchanged text passes"
+  },
+  {
+    "input": "where are you",
+    "output": "Where are you?",
+    "ok": true,
+    "why": "capitalisation and punctuation changes keep every word"
+  },
+  {
+    "input": "He said we should wait.",
+    "output": "He said, \"We should wait.\"",
+    "ok": true,
+    "why": "adding straight quotes keeps every word"
+  },
+  {
+    "input": "Type yes in the box.",
+    "output": "Type “yes” in the box.",
+    "ok": true,
+    "why": "curly quotation marks are punctuation"
+  },
+  {
+    "input": "I don't think it's ready.",
+    "output": "I don’t think it’s ready.",
+    "ok": true,
+    "why": "curly apostrophes in the output equal straight ones"
+  },
+  {
+    "input": "We’re running late.",
+    "output": "We're running late.",
+    "ok": true,
+    "why": "curly apostrophes in the input equal straight ones"
+  },
+  {
+    "input": "She said she was tired.",
+    "output": "She said, \"I am tired.\"",
+    "ok": false,
+    "why": "quoting must not reword speech"
+  },
+  {
+    "input": "He don't know.",
+    "output": "He doesn't know.",
+    "ok": false,
+    "why": "grammar fixes are out of scope"
+  },
+  {
+    "input": "Call me tomorrow morning.",
+    "output": "Call me morning tomorrow.",
+    "ok": false,
+    "why": "reordering words is rejected"
+  },
+  {
+    "input": "Can you send it?",
+    "output": "Could you send it?",
+    "ok": false,
+    "why": "rewording a word is rejected"
+  },
+  {
+    "input": "Um, can you call me back?",
+    "output": "Can you call me back?",
+    "ok": true,
+    "why": "leading filler removed"
+  },
+  {
+    "input": "So, uh, the meeting is, erm, moved to Monday.",
+    "output": "So the meeting is moved to Monday.",
+    "ok": true,
+    "why": "fillers removed mid-sentence"
+  },
+  {
+    "input": "Um, uh, hmm.",
+    "output": "",
+    "ok": true,
+    "why": "empty output is fine for filler-only input"
+  },
+  {
+    "input": "Call me later.",
+    "output": "",
+    "ok": false,
+    "why": "empty output for non-filler input is rejected"
+  },
+  {
+    "input": "So, um, I was thinking.",
+    "output": "I was thinking.",
+    "ok": false,
+    "why": "'so' is not a filler"
+  },
+  {
+    "input": "It was, like, really good.",
+    "output": "It was really good.",
+    "ok": false,
+    "why": "'like' is not a filler"
+  },
+  {
+    "input": "Um, she said, uh, call me.",
+    "output": "She said, \"Call me.\"",
+    "ok": true,
+    "why": "filler removal combined with quotes"
+  },
+  {
+    "input": "First, book the flights, second, reserve the hotel, third, rent a car.",
+    "output": "1. Book the flights\n2. Reserve the hotel\n3. Rent a car",
+    "ok": true,
+    "why": "ordinal cues dropped with '1.' list layout"
+  },
+  {
+    "input": "One, call the bank. Two, pay rent.",
+    "output": "1) Call the bank.\n2) Pay rent.",
+    "ok": true,
+    "why": "number cues dropped with '1)' list layout"
+  },
+  {
+    "input": "Buy milk, eggs and bread.",
+    "output": "Buy:\n- milk\n- eggs\n- bread",
+    "ok": true,
+    "why": "'and' dropped with '-' list layout"
+  },
+  {
+    "input": "Pack sunscreen, towels and snacks.",
+    "output": "Pack:\n* sunscreen\n* towels\n* snacks",
+    "ok": true,
+    "why": "'and' dropped with '*' list layout"
+  },
+  {
+    "input": "The agenda is budget, then hiring, then roadmap.",
+    "output": "The agenda is:\n• budget\n• hiring\n• roadmap",
+    "ok": true,
+    "why": "'then' dropped with bullet list layout"
+  },
+  {
+    "input": "Um, first, uh, check email, then, er, update the doc.",
+    "output": "1. Check email\n2. Update the doc",
+    "ok": true,
+    "why": "fillers mixed into list-cue runs with list layout"
+  },
+  {
+    "input": "Steps are number one, unplug it, number two, wait ten seconds, and finally, plug it back in.",
+    "output": "Steps are:\n1. Unplug it\n2. Wait ten seconds\n3. Plug it back in",
+    "ok": true,
+    "why": "'number', 'and', 'finally' dropped with list layout; 'wait' kept"
+  },
+  {
+    "input": "Number 1, milk. Number 2, eggs.",
+    "output": "1. Milk.\n2. Eggs.",
+    "ok": true,
+    "why": "digits right after 'number' dropped with list layout"
+  },
+  {
+    "input": "Item 2 milk and item 3 eggs",
+    "output": "- milk\n- eggs",
+    "ok": true,
+    "why": "digits right after 'item' dropped with list layout"
+  },
+  {
+    "input": "I have 2 cats, a dog and a fish.",
+    "output": "I have:\n- cats\n- a dog\n- a fish",
+    "ok": false,
+    "why": "bare digit not after 'number'/'item' is not a list cue"
+  },
+  {
+    "input": "First, book the flights, second, reserve the hotel.",
+    "output": "Book the flights, reserve the hotel.",
+    "ok": false,
+    "why": "ordinal words dropped without list layout are rejected"
+  },
+  {
+    "input": "Bring chips and salsa.",
+    "output": "Bring chips, salsa.",
+    "ok": false,
+    "why": "'and' dropped without list layout is rejected"
+  },
+  {
+    "input": "Buy milk, eggs and also bread.",
+    "output": "Buy:\n- milk\n- eggs\n- bread",
+    "ok": false,
+    "why": "non-cue word dropped even with list layout is rejected"
+  },
+  {
+    "input": "It's my first time here.",
+    "output": "It's my first time here.",
+    "ok": true,
+    "why": "ordinal used normally, kept"
+  },
+  {
+    "input": "This is the first time I've seen it.",
+    "output": "This is the time I've seen it.",
+    "ok": false,
+    "why": "ordinal used normally, dropped without list layout"
+  },
+  {
+    "input": "There are two of us.",
+    "output": "There are two of us.",
+    "ok": true,
+    "why": "number word used normally, kept"
+  },
+  {
+    "input": "Meet at 2, actually 3.",
+    "output": "Meet at 3.",
+    "ok": true,
+    "why": "'actually' correction"
+  },
+  {
+    "input": "Tuesday, no, make that Wednesday.",
+    "output": "Wednesday.",
+    "ok": true,
+    "why": "stacked cues 'no' and 'make that'"
+  },
+  {
+    "input": "Send it to John, sorry, to Jane.",
+    "output": "Send it to Jane.",
+    "ok": true,
+    "why": "'sorry' correction with repeated word 'to'"
+  },
+  {
+    "input": "Book a table for four, I mean five, people.",
+    "output": "Book a table for five people.",
+    "ok": true,
+    "why": "'i mean' correction"
+  },
+  {
+    "input": "Let's meet at the cafe, wait, at the library.",
+    "output": "Let's meet at the library.",
+    "ok": true,
+    "why": "'wait' correction"
+  },
+  {
+    "input": "Order the blue one, or rather the green one.",
+    "output": "Order the green one.",
+    "ok": true,
+    "why": "'or rather' correction; alignment must pick the run ending at the cue"
+  },
+  {
+    "input": "Call Mom at six, scratch that, at seven.",
+    "output": "Call Mom at seven.",
+    "ok": true,
+    "why": "'scratch that' correction"
+  },
+  {
+    "input": "Set the volume to eight, make it nine.",
+    "output": "Set the volume to nine.",
+    "ok": true,
+    "why": "'make it' correction"
+  },
+  {
+    "input": "Ship it on the fifth, uh, actually the sixth.",
+    "output": "Ship it on the sixth.",
+    "ok": true,
+    "why": "filler inside a correction run"
+  },
+  {
+    "input": "Book two rooms, actually three rooms, for two nights.",
+    "output": "Book three rooms, for two nights.",
+    "ok": true,
+    "why": "repeated words around a correction"
+  },
+  {
+    "input": "Meet at 2, actually 3.",
+    "output": "Meet at.",
+    "ok": false,
+    "why": "correction that drops the replacement is rejected"
+  },
+  {
+    "input": "Put it on the desk, actually the shelf, by the door.",
+    "output": "Put it on, by the door.",
+    "ok": false,
+    "why": "correction run must end at the cue; dropping the replacement mid-sentence is rejected"
+  },
+  {
+    "input": "The quarterly report needs the revenue numbers from all three regions by Friday, no, by Monday.",
+    "output": "By Monday.",
+    "ok": false,
+    "why": "correction run longer than 12 words is rejected"
+  },
+  {
+    "input": "Um, actually, I'll go.",
+    "output": "I'll go.",
+    "ok": false,
+    "why": "cue with only a filler before it has no wrong span"
+  },
+  {
+    "input": "I actually liked it.",
+    "output": "I actually liked it.",
+    "ok": true,
+    "why": "'actually' used normally, kept"
+  },
+  {
+    "input": "I actually liked it.",
+    "output": "I liked it.",
+    "ok": false,
+    "why": "'actually' dropped alone (empty wrong span) is rejected"
+  },
+  {
+    "input": "No problem, I can cover it.",
+    "output": "No problem, I can cover it.",
+    "ok": true,
+    "why": "'no' used normally, kept"
+  },
+  {
+    "input": "No problem, I can cover it.",
+    "output": "Problem, I can cover it.",
+    "ok": false,
+    "why": "'no' dropped alone is rejected"
+  },
+  {
+    "input": "I mean it this time.",
+    "output": "I mean it this time.",
+    "ok": true,
+    "why": "'i mean' used normally, kept"
+  },
+  {
+    "input": "I mean it this time.",
+    "output": "It this time.",
+    "ok": false,
+    "why": "'i mean' dropped alone is rejected"
+  },
+  {
+    "input": "Sorry I'm late.",
+    "output": "Sorry I'm late.",
+    "ok": true,
+    "why": "'sorry' used normally, kept"
+  },
+  {
+    "input": "Sorry I'm late.",
+    "output": "I'm late.",
+    "ok": false,
+    "why": "'sorry' dropped alone is rejected"
+  },
+  {
+    "input": "Wait for me at the door.",
+    "output": "Wait for me at the door.",
+    "ok": true,
+    "why": "'wait' used normally, kept"
+  },
+  {
+    "input": "Wait for me at the door.",
+    "output": "For me at the door.",
+    "ok": false,
+    "why": "'wait' dropped alone is rejected"
+  },
+  {
+    "input": "Call them, or rather than calling, just email them.",
+    "output": "Call them, or rather than calling, just email them.",
+    "ok": true,
+    "why": "'or rather' used normally, kept"
+  },
+  {
+    "input": "Call them, or rather than calling, just email them.",
+    "output": "Call them, than calling, just email them.",
+    "ok": false,
+    "why": "'or rather' dropped alone is rejected"
+  },
+  {
+    "input": "Scratch that off the list.",
+    "output": "Scratch that off the list.",
+    "ok": true,
+    "why": "'scratch that' used normally, kept"
+  },
+  {
+    "input": "Scratch that off the list.",
+    "output": "Off the list.",
+    "ok": false,
+    "why": "'scratch that' dropped alone is rejected"
+  },
+  {
+    "input": "Make that call before lunch.",
+    "output": "Make that call before lunch.",
+    "ok": true,
+    "why": "'make that' used normally, kept"
+  },
+  {
+    "input": "Make that call before lunch.",
+    "output": "Call before lunch.",
+    "ok": false,
+    "why": "'make that' dropped alone is rejected"
+  },
+  {
+    "input": "I'd make it a priority.",
+    "output": "I'd make it a priority.",
+    "ok": true,
+    "why": "'make it' used normally, kept"
+  },
+  {
+    "input": "I'd make it a priority.",
+    "output": "I'd a priority.",
+    "ok": false,
+    "why": "'make it' dropped alone is rejected"
+  },
+  {
+    "input": "Sounds good.",
+    "output": "<think>\n\n</think>\n\nSounds good.",
+    "ok": false,
+    "why": "echoed think block is rejected"
+  },
+  {
+    "input": "Send the invoice today.",
+    "output": "Here is the formatted text: Send the invoice today.",
+    "ok": false,
+    "why": "preamble is rejected"
+  },
+  {
+    "input": "Send the invoice today.",
+    "output": "Sure! Send the invoice today.",
+    "ok": false,
+    "why": "inserted words are rejected"
+  },
+  {
+    "input": "Okay.",
+    "output": "Okay. (No changes needed.)",
+    "ok": false,
+    "why": "trailing explanation is rejected"
+  }
+]

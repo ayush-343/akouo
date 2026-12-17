@@ -1,0 +1,357 @@
+[
+  {
+    "input": "I actually liked the new office.",
+    "expected": "I actually liked the new office.",
+    "skill": "same"
+  },
+  {
+    "input": "No problem, I can cover that shift.",
+    "expected": "No problem, I can cover that shift.",
+    "skill": "same"
+  },
+  {
+    "input": "I mean it, the deadline is firm.",
+    "expected": "I mean it, the deadline is firm.",
+    "skill": "same"
+  },
+  {
+    "input": "Sorry about the noise from the street.",
+    "expected": "Sorry about the noise from the street.",
+    "skill": "same"
+  },
+  {
+    "input": "Wait for me at the front desk.",
+    "expected": "Wait for me at the front desk.",
+    "skill": "same"
+  },
+  {
+    "input": "He is or rather was the owner of the shop.",
+    "expected": "He is or rather was the owner of the shop.",
+    "skill": "same"
+  },
+  {
+    "input": "Please don't scratch that table, it is an antique.",
+    "expected": "Please don't scratch that table, it is an antique.",
+    "skill": "same"
+  },
+  {
+    "input": "Make that call before noon.",
+    "expected": "Make that call before noon.",
+    "skill": "same"
+  },
+  {
+    "input": "Make it a double espresso.",
+    "expected": "Make it a double espresso.",
+    "skill": "same"
+  },
+  {
+    "input": "She actually works from home on Fridays.",
+    "expected": "She actually works from home on Fridays.",
+    "skill": "same"
+  },
+  {
+    "input": "No one answered the door.",
+    "expected": "No one answered the door.",
+    "skill": "same"
+  },
+  {
+    "input": "I'm sorry you had to wait so long.",
+    "expected": "I'm sorry you had to wait so long.",
+    "skill": "same"
+  },
+  {
+    "input": "We need to wait until the paint dries.",
+    "expected": "We need to wait until the paint dries.",
+    "skill": "same"
+  },
+  {
+    "input": "Can you make it to the meeting on Tuesday?",
+    "expected": "Can you make it to the meeting on Tuesday?",
+    "skill": "same"
+  },
+  {
+    "input": "I mean the report is mostly done already.",
+    "expected": "I mean the report is mostly done already.",
+    "skill": "same"
+  },
+  {
+    "input": "You can scratch that itch later.",
+    "expected": "You can scratch that itch later.",
+    "skill": "same"
+  },
+  {
+    "input": "It is my first time here.",
+    "expected": "It is my first time here.",
+    "skill": "same"
+  },
+  {
+    "input": "There are two of us coming to dinner.",
+    "expected": "There are two of us coming to dinner.",
+    "skill": "same"
+  },
+  {
+    "input": "What is the number of people attending?",
+    "expected": "What is the number of people attending?",
+    "skill": "same"
+  },
+  {
+    "input": "The second floor has a conference room.",
+    "expected": "The second floor has a conference room.",
+    "skill": "same"
+  },
+  {
+    "input": "I need three copies of the contract.",
+    "expected": "I need three copies of the contract.",
+    "skill": "same"
+  },
+  {
+    "input": "He finished first in the race.",
+    "expected": "He finished first in the race.",
+    "skill": "same"
+  },
+  {
+    "input": "The fourth quarter was our best one.",
+    "expected": "The fourth quarter was our best one.",
+    "skill": "same"
+  },
+  {
+    "input": "Item prices are listed on the back page.",
+    "expected": "Item prices are listed on the back page.",
+    "skill": "same"
+  },
+  {
+    "input": "Then we walked home in the rain.",
+    "expected": "Then we walked home in the rain.",
+    "skill": "same"
+  },
+  {
+    "input": "Finally the package arrived on Monday.",
+    "expected": "Finally the package arrived on Monday.",
+    "skill": "same"
+  },
+  {
+    "input": "Lastly I want to thank the whole team.",
+    "expected": "Lastly I want to thank the whole team.",
+    "skill": "same"
+  },
+  {
+    "input": "One of the engineers left early.",
+    "expected": "One of the engineers left early.",
+    "skill": "same"
+  },
+  {
+    "input": "Send the report to Priya by Friday.",
+    "expected": "Send the report to Priya by Friday.",
+    "skill": "same"
+  },
+  {
+    "input": "The meeting moved to three o'clock.",
+    "expected": "The meeting moved to three o'clock.",
+    "skill": "same"
+  },
+  {
+    "input": "Thanks for the quick reply.",
+    "expected": "Thanks for the quick reply.",
+    "skill": "same"
+  },
+  {
+    "input": "Okay so I wanted to give everyone a quick summary of where we landed after the planning offsite last week. The team spent most of the first day reviewing the roadmap for the next two quarters and there was a lot of healthy debate about what to prioritize. In the end we agreed that the onboarding rewrite should come before the analytics dashboard because the support queue keeps filling up with the same confusing questions from new customers. Marcus will own the onboarding project and he has already blocked out most of his calendar for the next six weeks to make it happen. On the second day we talked about hiring and decided to open two engineering roles and one design role, with the first interviews starting in early March. We also looked at our infrastructure costs which have crept up more than anyone expected since the summer, and Elena is going to audit every service and bring recommendations to the next all hands. The budget for the offsite itself came in slightly under what we planned, which is a nice surprise. Finally I want to thank everyone who traveled to be there, especially those who came from other time zones. I know it was a long week but I think we came out of it with a much clearer picture of what matters most this year, and I am excited to see the results. Please read the full notes in the shared folder and send me any corrections by the end of next week so that I can publish the final version to the wider company. If anything in this summary does not match your memory of the discussion, tell me directly and we will sort it out together before the notes go out to the entire company this month.",
+    "expected": "Okay so I wanted to give everyone a quick summary of where we landed after the planning offsite last week. The team spent most of the first day reviewing the roadmap for the next two quarters and there was a lot of healthy debate about what to prioritize. In the end we agreed that the onboarding rewrite should come before the analytics dashboard because the support queue keeps filling up with the same confusing questions from new customers. Marcus will own the onboarding project and he has already blocked out most of his calendar for the next six weeks to make it happen. On the second day we talked about hiring and decided to open two engineering roles and one design role, with the first interviews starting in early March. We also looked at our infrastructure costs which have crept up more than anyone expected since the summer, and Elena is going to audit every service and bring recommendations to the next all hands. The budget for the offsite itself came in slightly under what we planned, which is a nice surprise. Finally I want to thank everyone who traveled to be there, especially those who came from other time zones. I know it was a long week but I think we came out of it with a much clearer picture of what matters most this year, and I am excited to see the results. Please read the full notes in the shared folder and send me any corrections by the end of next week so that I can publish the final version to the wider company. If anything in this summary does not match your memory of the discussion, tell me directly and we will sort it out together before the notes go out to the entire company this month.",
+    "skill": "same"
+  },
+  {
+    "input": "I need to buy first eggs second milk third bread",
+    "expected": "I need to buy\n1. eggs\n2. milk\n3. bread",
+    "skill": "lists"
+  },
+  {
+    "input": "the agenda is number one budget number two hiring number three offsite",
+    "expected": "the agenda is\n1. budget\n2. hiring\n3. offsite",
+    "skill": "lists"
+  },
+  {
+    "input": "to pack bring first my passport and second my charger",
+    "expected": "to pack bring\n1. my passport\n2. my charger",
+    "skill": "lists"
+  },
+  {
+    "input": "shopping list item one apples item two rice item three tea",
+    "expected": "shopping list\n1. apples\n2. rice\n3. tea",
+    "skill": "lists"
+  },
+  {
+    "input": "things to do first call the bank second email Dana third book flights",
+    "expected": "things to do\n1. call the bank\n2. email Dana\n3. book flights",
+    "skill": "lists"
+  },
+  {
+    "input": "we need three things first a budget second a timeline third an owner",
+    "expected": "we need three things\n1. a budget\n2. a timeline\n3. an owner",
+    "skill": "lists"
+  },
+  {
+    "input": "ingredients are one flour two sugar three butter",
+    "expected": "ingredients are\n1. flour\n2. sugar\n3. butter",
+    "skill": "lists"
+  },
+  {
+    "input": "steps first open the app then sign in finally upload the file",
+    "expected": "steps\n1. open the app\n2. sign in\n3. upload the file",
+    "skill": "lists"
+  },
+  {
+    "input": "the todo list is first laundry second dishes",
+    "expected": "the todo list is\n1. laundry\n2. dishes",
+    "skill": "lists"
+  },
+  {
+    "input": "agenda first welcome second updates third questions fourth wrap up",
+    "expected": "agenda\n1. welcome\n2. updates\n3. questions\n4. wrap up",
+    "skill": "lists"
+  },
+  {
+    "input": "she said I will be there at noon",
+    "expected": "she said \"I will be there at noon\"",
+    "skill": "quotes"
+  },
+  {
+    "input": "he told me do not touch that",
+    "expected": "he told me \"do not touch that\"",
+    "skill": "quotes"
+  },
+  {
+    "input": "the sign says no parking after six",
+    "expected": "the sign says \"no parking after six\"",
+    "skill": "quotes"
+  },
+  {
+    "input": "my daughter asked are we there yet",
+    "expected": "my daughter asked \"are we there yet\"",
+    "skill": "quotes"
+  },
+  {
+    "input": "then he said let us start over",
+    "expected": "then he said \"let us start over\"",
+    "skill": "quotes"
+  },
+  {
+    "input": "the email subject was urgent please reply",
+    "expected": "the email subject was \"urgent please reply\"",
+    "skill": "quotes"
+  },
+  {
+    "input": "she whispered meet me outside",
+    "expected": "she whispered \"meet me outside\"",
+    "skill": "quotes"
+  },
+  {
+    "input": "type hello world into the box",
+    "expected": "type \"hello world\" into the box",
+    "skill": "quotes"
+  },
+  {
+    "input": "the label read handle with care",
+    "expected": "the label read \"handle with care\"",
+    "skill": "quotes"
+  },
+  {
+    "input": "meet me at three actually four",
+    "expected": "meet me at four",
+    "skill": "corrections"
+  },
+  {
+    "input": "send it to John no I mean Jake",
+    "expected": "send it to Jake",
+    "skill": "corrections"
+  },
+  {
+    "input": "the meeting is on Tuesday sorry Wednesday",
+    "expected": "the meeting is on Wednesday",
+    "skill": "corrections"
+  },
+  {
+    "input": "we leave at nine wait ten",
+    "expected": "we leave at ten",
+    "skill": "corrections"
+  },
+  {
+    "input": "call Sam or rather Sara tomorrow",
+    "expected": "call Sara tomorrow",
+    "skill": "corrections"
+  },
+  {
+    "input": "book a table for four scratch that five",
+    "expected": "book a table for five",
+    "skill": "corrections"
+  },
+  {
+    "input": "the budget is ten thousand make that twelve thousand",
+    "expected": "the budget is twelve thousand",
+    "skill": "corrections"
+  },
+  {
+    "input": "it costs fifty make it sixty dollars",
+    "expected": "it costs sixty dollars",
+    "skill": "corrections"
+  },
+  {
+    "input": "ship to Boston no wait Chicago",
+    "expected": "ship to Chicago",
+    "skill": "corrections"
+  },
+  {
+    "input": "email Anna actually email Ben",
+    "expected": "email Ben",
+    "skill": "corrections"
+  },
+  {
+    "input": "um I think we should go",
+    "expected": "I think we should go",
+    "skill": "fillers"
+  },
+  {
+    "input": "the report is uh almost done",
+    "expected": "the report is almost done",
+    "skill": "fillers"
+  },
+  {
+    "input": "so er we meet at noon",
+    "expected": "so we meet at noon",
+    "skill": "fillers"
+  },
+  {
+    "input": "it was hmm a long day",
+    "expected": "it was a long day",
+    "skill": "fillers"
+  },
+  {
+    "input": "uhm can you send the file",
+    "expected": "can you send the file",
+    "skill": "fillers"
+  },
+  {
+    "input": "we should umm start now",
+    "expected": "we should start now",
+    "skill": "fillers"
+  },
+  {
+    "input": "ah the deadline is Friday",
+    "expected": "the deadline is Friday",
+    "skill": "fillers"
+  },
+  {
+    "input": "I will erm check with them",
+    "expected": "I will check with them",
+    "skill": "fillers"
+  },
+  {
+    "input": "um meet me at three uh actually four",
+    "expected": "meet me at four",
+    "skill": "corrections"
+  },
+  {
+    "input": "the plan is um first hire second train",
+    "expected": "the plan is\n1. hire\n2. train",
+    "skill": "lists"
+  }
+]
