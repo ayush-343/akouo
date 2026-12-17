@@ -28,6 +28,9 @@ def _noise_text(text: str, rng: random.Random) -> str:
         text = " ".join(toks)
     # Dropped full stop, lowercase next word.
     text = _FULL_STOP.sub(lambda m: " " + m.group(1).lower() if rng.random() < 0.3 else m.group(0), text)
+    # Occasional dropped trailing period (common in short unpunctuated dictations).
+    if text.endswith(".") and rng.random() < 0.25:
+        text = text[:-1]
     return text
 
 

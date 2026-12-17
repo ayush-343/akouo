@@ -40,11 +40,12 @@ file to redo it). Generation (01) and TTS/ASR (03) also resume row by row inside
 
 ## Owner steps
 
-1. `00_setup` clones https://github.com/ayush-343/akouo.git at branch `claude/cleanup-training-1d30c7` (change `BRANCH` once merged).
-2. Run `00` to `06` in order for run `v1`.
-3. On the first `03` run, verify the Kokoro and NeMo calls (`KokoroSpeaker`, `ParakeetRecognizer`); they were written
-   from docs and have not run on a GPU yet.
-4. Copy `run/exam.jsonl` to `shared/exam.jsonl` **once** and commit it. It is the frozen exam; never regenerate it.
-5. Copy `report.json` to `training/reports/v1.json` and commit.
-6. Mac ship gate: Tasks 9-11 (other branch): `QwenCleaner`, then `akouo-bench cleanup` on the GGUFs.
-   Ship the Q8_0 or Q4_K_M that passes the gate with lower latency (prefer Q8_0 on a tie).
+1. `00_setup` clones `https://github.com/ayush-343/akouo.git` at `main`.
+2. Run `00` to `06` in order using `run_dir("v2")` (for `v2`; `v1` is already shipped).
+   - `v2` adds `quote_direct` (direct speech / signs / labels), 4 spoken list cue styles (`first/second`, `number one/two`, `item one/two`, `one/two/three`), mid-clause & unpunctuated fillers, `no wait` + unpunctuated self-corrections, and trailing-period ASR noise to close the `v1` out-of-distribution (`handwritten_cases.json`) gap.
+3. Keep `shared/exam.jsonl` frozen (never regenerate it) so `v1` and `v2` scores stay directly comparable.
+4. Copy `report.json` to `training/reports/v2.json` and commit.
+5. Mac ship gate: run `swift run -c release akouo-bench cleanup` on the `v2` GGUFs (`Q8_0` and `Q4_K_M`):
+   - `exam.jsonl`: `exact >= 93%`, `guard_pass >= 99%`, `over_edit <= 0.5%`
+   - `handwritten_cases.json`: `exact >= 75%` (up from `v1`'s `54.9%`), `guard_pass >= 98.5%`
+   - Publish the winning GGUF + `manifest.json` to `https://huggingface.co/JustCoding343/akouo-cleanup` via `scripts/publish-cleanup-model.sh`.

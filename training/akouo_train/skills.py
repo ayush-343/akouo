@@ -35,6 +35,14 @@ SKILL_PROMPTS: dict[str, SkillPrompt] = {p.name: p for p in [
         'Reply with "stop" to opt out. Put the mentioned word or phrase in double quotes. '
         "Vary the sentence shapes and lengths (6 to 25 words). " + _COMMON
     ), "lines"),
+    SkillPrompt("quote_direct", (
+        "Write {n} finished sentences about {topic} that include direct speech, a short "
+        "spoken remark, a question, a sign, a label, or an email subject line in double "
+        'quotes, for example: She said "I will be there at noon". / '
+        'The sign says "no parking after six". / He asked "are we there yet". / '
+        'The label read "handle with care". / The email subject was "urgent please reply". '
+        "Vary the sentence shapes and lengths (6 to 25 words). " + _COMMON
+    ), "lines"),
     SkillPrompt("quote_names_negative", (
         "Write {n} finished sentences about {topic} that name a title or thing, such as a "
         "book, film, song, app, company, product or place, in running text. Do NOT use any "

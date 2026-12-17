@@ -50,7 +50,7 @@ def test_quotes_backwards():
 def test_correction_backwards():
     p = to_dictated({"skill": "correction_value", "topic": "t", "text": "Meet at 3.", "wrong": "2"}, random.Random(1))
     assert p.output == "Meet at 3." and re.search(
-        r"2, (no, )?(actually|no|sorry|I mean|make that|make it|or rather|wait),? 3", p.input)
+        r"2,? (no,? )?(actually|no|sorry|I mean|make that|make it|or rather|wait),? 3", p.input)
 
 
 def test_list_backwards():
@@ -91,16 +91,20 @@ def test_add_fillers_shape(seed):
     assert 1 <= len(added) <= 2
     assert [w for w in words(s) if w not in FILLERS] == words(text)
     assert s[0].isupper()
-    assert re.search(r"(^|[.!?] |, )(Um|Uh|Uhm|Umm|Er|Erm|Ah|Hmm|um|uh|uhm|umm|er|erm|ah|hmm),", s)
     assert check(s, text)
 
 
 def test_add_fillers_keeps_I_and_lowercases_common_starter():
     rng1 = random.Random(3)
-    outs = {add_fillers("The room is free.", rng1) for _ in range(10)}
-    assert all(re.match(r"^[A-Z][a-z]+, the room is free\.$", o) for o in outs)
-    outs = {add_fillers("I agree.", rng1) for _ in range(10)}
-    assert all(re.match(r"^[A-Z][a-z]+, I agree\.$", o) for o in outs)
+    outs = [add_fillers("The room is free.", rng1, max_fillers=1) for _ in range(30)]
+    start_outs = [o for o in outs if words(o)[0] in FILLERS]
+    assert start_outs and all(re.match(r"^[A-Z][a-z]+,? the room is free\.$", o) for o in start_outs)
+    mid_outs = [o for o in outs if words(o)[0] not in FILLERS]
+    assert mid_outs and all(check(o, "The room is free.") for o in mid_outs)
+
+    outs_i = [add_fillers("I agree.", rng1, max_fillers=1) for _ in range(30)]
+    start_i = [o for o in outs_i if words(o)[0] in FILLERS]
+    assert start_i and all(re.match(r"^[A-Z][a-z]+,? I agree\.$", o) for o in start_i)
 
 
 def test_list_steps_backwards():
@@ -109,7 +113,26 @@ def test_list_steps_backwards():
                      "after": "Enjoy."}, random.Random(5))
     assert p.skill == "lists"
     assert p.output == "Here is what to do:\n1. Preheat the oven\n2. Mix the batter\n3. Bake for ten minutes\nEnjoy."
-    assert p.input.startswith("Here is what to do. First preheat the oven, ")
+    assert p.input.startswith("Here is what to do. ")
+    assert check(p.input, p.output)
+
+
+def test_list_steps_v2_covers_all_cue_styles():
+    row = {"skill": "list_steps", "topic": "t", "before": "Agenda",
+           "steps": ["Budget", "Hiring", "Offsite"], "after": ""}
+    inputs = [to_dictated(row, random.Random(s)).input for s in range(60)]
+    assert any("number one" in x.lower() for x in inputs)
+    assert any("item one" in x.lower() for x in inputs)
+    assert any("first budget" in x.lower() for x in inputs)
+    assert any(re.search(r"\bone budget\b", x.lower()) for x in inputs)
+    assert all(check(x, "Agenda:\n1. Budget\n2. Hiring\n3. Offsite") for x in inputs)
+
+
+def test_quote_direct_backwards():
+    p = to_dictated({"skill": "quote_direct", "topic": "t",
+                     "text": 'She said "I will be there at noon".'}, random.Random(1))
+    assert p is not None and p.skill == "quotes"
+    assert p.input == "She said I will be there at noon."
     assert check(p.input, p.output)
 
 

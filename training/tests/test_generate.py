@@ -16,7 +16,7 @@ def test_topics_disjoint():
 
 
 def test_templates_format():
-    assert set(SKILL_PROMPTS) == {"quote_mention", "quote_names_negative", "list_options", "list_steps",
+    assert set(SKILL_PROMPTS) == {"quote_mention", "quote_direct", "quote_names_negative", "list_options", "list_steps",
                                   "correction_value", "correction_phrase", "plain", "cue_words_negative"}
     for p in SKILL_PROMPTS.values():
         assert "a wedding" in p.template.format(n=10, topic="a wedding")
@@ -74,20 +74,20 @@ def _rows(p):
 def test_generate_resumes(tmp_path):
     out, c = tmp_path / "raw.jsonl", FakeClient()
     n = generate(c, "m", out, per_call=2, calls_per_pair=2)
-    assert n > 0 and len(_rows(out)) == n and len(c.calls) == 8 * (len(TRAIN_TOPICS) + 8) * 2
+    assert n > 0 and len(_rows(out)) == n and len(c.calls) == len(SKILL_PROMPTS) * (len(TRAIN_TOPICS) + 8) * 2
     first = len(c.calls)
     assert generate(c, "m", out, per_call=2, calls_per_pair=2) == 0
     assert len(c.calls) == first and len(_rows(out)) == n
     # raising calls_per_pair only runs the new call index
     generate(c, "m", out, per_call=2, calls_per_pair=3)
-    assert len(c.calls) == first + 8 * (len(TRAIN_TOPICS) + 8)
+    assert len(c.calls) == first + len(SKILL_PROMPTS) * (len(TRAIN_TOPICS) + 8)
     assert {r["call"] for r in _rows(out)} == {0, 1, 2}
 
 
 def test_generate_done_set_skips(tmp_path):
     c = FakeClient()
     out = tmp_path / "raw.jsonl"
-    full = 8 * (len(TRAIN_TOPICS) + 8)
+    full = len(SKILL_PROMPTS) * (len(TRAIN_TOPICS) + 8)
     generate(c, "m", out, done={"plain|a wedding|0"})
     assert len(c.calls) == full - 1
 
@@ -128,7 +128,7 @@ def test_generate_resume_survives_partial_line(tmp_path):
     assert generate(c2, "m", out, calls_per_pair=2) > 0
     good = [json.loads(l) for l in out.read_text().splitlines() if l.endswith("}")]
     assert len(good) > n and {r["call"] for r in good} == {0, 1}
-    assert len(c2.calls) == 8 * (len(TRAIN_TOPICS) + 8)  # only call index 1
+    assert len(c2.calls) == len(SKILL_PROMPTS) * (len(TRAIN_TOPICS) + 8)  # only call index 1
 
 
 def test_zero_row_reply_writes_nothing_and_is_retried(tmp_path):

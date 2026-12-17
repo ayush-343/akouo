@@ -90,25 +90,35 @@ def _strip_item(s: str) -> str:
 # --- fillers ---------------------------------------------------------------
 
 def add_fillers(text: str, rng: random.Random, max_fillers: int = 2) -> str:
-    """Insert 1..max_fillers fillers at sentence starts or after commas."""
-    # Insertion slots: (index, at_sentence_start)
-    slots: list[tuple[int, bool]] = []
+    """Insert 1..max_fillers fillers at sentence starts, after commas, or mid-clause."""
+    # Insertion slots: (index, kind) where kind is "start" | "comma" | "mid"
+    slots: list[tuple[int, str]] = []
     first = re.search(r"\S", text)
     if first is None:
         return text
-    slots.append((first.start(), True))
+    slots.append((first.start(), "start"))
     for m in re.finditer(r"[.!?] +(?=\S)", text):
-        slots.append((m.end(), True))
+        slots.append((m.end(), "start"))
     for m in re.finditer(r", +(?=\S)", text):
-        slots.append((m.end(), False))
+        slots.append((m.end(), "comma"))
+    # Mid-clause word-boundary slots (not right after sentence punctuation or comma).
+    for m in re.finditer(r"(?<=[A-Za-z0-9']) +(?=[A-Za-z])", text):
+        slots.append((m.end(), "mid"))
     k = rng.randint(1, max(1, min(max_fillers, len(slots))))
     chosen = sorted(rng.sample(slots, k), reverse=True)
-    for idx, sentence_start in chosen:
+    for idx, kind in chosen:
         filler = rng.choice(_FILLER_LIST)
-        if sentence_start:
-            text = text[:idx] + _cap(filler) + ", " + _decap_starter(text[idx:])
+        if kind == "start":
+            if rng.random() < 0.7:
+                text = text[:idx] + _cap(filler) + ", " + _decap_starter(text[idx:])
+            else:
+                text = text[:idx] + _cap(filler) + " " + _decap_starter(text[idx:])
+        elif kind == "comma":
+            sep = ", " if rng.random() < 0.7 else " "
+            text = text[:idx] + filler + sep + text[idx:]
         else:
-            text = text[:idx] + filler + ", " + text[idx:]
+            sep = ", " if rng.random() < 0.3 else " "
+            text = text[:idx] + filler + sep + text[idx:]
     return text
 
 
@@ -163,13 +173,21 @@ def _list_options(row: dict, rng: random.Random) -> Pair | None:
 
 
 _ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth")
+_CARDINALS = ("one", "two", "three", "four", "five", "six")
 
 
-def _step_cue(i: int, n: int, rng: random.Random) -> str:
+def _step_cue(i: int, n: int, style: str, rng: random.Random) -> str:
+    if style == "number" and i < len(_CARDINALS):
+        return f"number {_CARDINALS[i]}"
+    if style == "item" and i < len(_CARDINALS):
+        return f"item {_CARDINALS[i]}"
+    if style == "cardinal" and i < len(_CARDINALS):
+        return _CARDINALS[i]
     if i == 0:
         return "first"
     if i == n - 1:
-        return rng.choice(("and finally", "finally", "lastly", "and then"))
+        return rng.choice(("and finally", "finally", "lastly", "and then",
+                           _ORDINALS[i] if i < len(_ORDINALS) else "finally"))
     options = ["next", "then", "and then"]
     if i < len(_ORDINALS):
         options += [_ORDINALS[i]] * 2
@@ -184,7 +202,14 @@ def _list_steps(row: dict, rng: random.Random) -> Pair | None:
     after = row.get("after", "").strip()
     out = head + "\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1)) + (f"\n{after}" if after else "")
     n = len(steps)
-    spoken = ", ".join(f"{_step_cue(i, n, rng)} {_decap_item(s)}" for i, s in enumerate(steps))
+    style = rng.choices(("ordinal", "number", "item", "cardinal"), weights=(4, 2, 2, 2), k=1)[0]
+    joiner = ", " if rng.random() < 0.55 else " "
+    parts = []
+    for i, s in enumerate(steps):
+        cue = _step_cue(i, n, style, rng)
+        prefix = "and " if (i == n - 1 and not cue.startswith("and ") and rng.random() < 0.2) else ""
+        parts.append(f"{prefix}{cue} {_decap_item(s)}")
+    spoken = joiner.join(parts)
     inp = _join_spoken(lead, new_sentence, spoken, after)
     return Pair(inp, out, "lists", row["topic"])
 
@@ -203,10 +228,13 @@ def _correction(row: dict, rng: random.Random, cues: tuple[str, ...]) -> Pair | 
     at = matches[-1].start()
     cue = rng.choice(cues)
     if rng.random() < _DOUBLE_CUE_SHARE:
-        cue = "no, " + rng.choice(("make that", "make it", "I mean"))
-    sep = ", " if cue in _COMMA_AFTER_CUE else " "
+        second_cue = rng.choice(("make that", "make it", "I mean", "wait"))
+        cue = ("no, " if rng.random() < 0.6 else "no ") + second_cue
+    use_comma = rng.random() < 0.6
+    pre = ", " if use_comma else " "
+    sep = ", " if (use_comma and cue in _COMMA_AFTER_CUE) else " "
     spoken_wrong = _cap(wrong) if at == 0 or out[:at].rstrip().endswith((".", "!", "?")) else wrong
-    inp = out[:at] + f"{spoken_wrong}, {cue}{sep}" + out[at:]
+    inp = out[:at] + f"{spoken_wrong}{pre}{cue}{sep}" + out[at:]
     if len(_WORD.findall(f"{wrong} {cue}")) > _MAX_CORRECTION_WORDS or not check(inp, out):
         return None
     return Pair(inp, out, "corrections", row["topic"])
@@ -228,6 +256,7 @@ def _same(row: dict, rng: random.Random) -> Pair | None:
 
 _BUILDERS = {
     "quote_mention": _quotes,
+    "quote_direct": _quotes,
     "quote_names_negative": _same,
     "cue_words_negative": _same,
     "plain": _plain,
