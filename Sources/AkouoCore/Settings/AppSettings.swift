@@ -8,11 +8,15 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var keepAudio = false
     public var onboardingComplete = false
     public var vocabulary: [VocabularyEntry] = []
+    public var asrModel: ASRModelChoice = .parakeetV2
+    public var appAwareFormatting = true
+    public var appStyleOverrides: [String: AppFormattingStyle] = [:]
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case trigger, micDeviceUID, launchAtLogin, cleanupEnabled, keepAudio, onboardingComplete, vocabulary
+        case trigger, micDeviceUID, launchAtLogin, cleanupEnabled, keepAudio, onboardingComplete
+        case vocabulary, asrModel, appAwareFormatting, appStyleOverrides
     }
 
     public init(from decoder: Decoder) throws {
@@ -24,6 +28,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         keepAudio = try c.decodeIfPresent(Bool.self, forKey: .keepAudio) ?? false
         onboardingComplete = try c.decodeIfPresent(Bool.self, forKey: .onboardingComplete) ?? false
         vocabulary = try c.decodeIfPresent([VocabularyEntry].self, forKey: .vocabulary) ?? []
+        asrModel = try c.decodeIfPresent(ASRModelChoice.self, forKey: .asrModel) ?? .parakeetV2
+        appAwareFormatting = try c.decodeIfPresent(Bool.self, forKey: .appAwareFormatting) ?? true
+        appStyleOverrides = try c.decodeIfPresent([String: AppFormattingStyle].self, forKey: .appStyleOverrides) ?? [:]
     }
 
     private static let key = "akouo.settings"

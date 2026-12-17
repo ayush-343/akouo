@@ -14,7 +14,8 @@ No account. No subscription. No cloud. No analytics.
 ## Highlights
 
 - **Fully Open Source & Open Weights**: MIT-licensed native Swift/SwiftUI macOS app, reproducible Python/Colab training pipeline in [`training/`](training/), and open-weight GGUF cleanup models on [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup).
-- **Fast On-Device Speech Recognition**: Powered by **NVIDIA Parakeet TDT 0.6B v2** (CC-BY-4.0) running natively on Apple Silicon via [FluidAudio](https://github.com/FluidInference/FluidAudio).
+- **Fast On-Device Speech Recognition (English & Multilingual)**: Choose between **NVIDIA Parakeet TDT 0.6B v2** (English, fastest) and **Parakeet TDT 0.6B v3** (25 European languages) running natively on Apple Silicon via [FluidAudio](https://github.com/FluidInference/FluidAudio).
+- **App-Aware Formatting**: Automatically adapts punctuation for chat apps (Slack, Messages, Discord) and developer tools (Terminal, VS Code, Xcode) while preserving full prose in Mail and Docs.
 - **Optional Smart Formatting (Open Weights)**: Fine-tuned **Qwen3-0.6B** (`akouo-cleanup-v1`, Apache-2.0) running locally via [llama.cpp](https://github.com/ggml-org/llama.cpp) removes filler words, fixes mid-sentence self-corrections, formats spoken lists, and adds quotes — protected by a deterministic **Guard** that prevents hallucinations and over-editing (`0.0%` over-edit on the frozen 500-case exam).
 - **Smooth Loudness-Reactive Voice UI**: Floating borderless glass indicator with a fluid rotating gradient aura and waveform that smoothly expands and contracts with your voice loudness — plus a distinct emerald lock cue in double-tap **hands-free** mode.
 - **Personal Dictionary & Recent History**: Add custom names, acronyms, and spoken-to-written replacements in Settings, and 1-click copy recent dictations from the menu bar (kept strictly in RAM, never written to disk).
@@ -43,7 +44,7 @@ Every model in Akouo is open-weight and runs locally on Apple Silicon:
 
 | Component | Model | License | Size | Format / Runtime | Source |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Speech-to-Text (ASR)** | NVIDIA Parakeet TDT 0.6B v2 | CC-BY-4.0 | ~600 MB | CoreML / FluidAudio | Downloaded on first launch |
+| **Speech-to-Text (English / Multilingual)** | NVIDIA Parakeet TDT 0.6B v2 / v3 | CC-BY-4.0 | ~600 MB | CoreML / FluidAudio | Selectable in Settings |
 | **Smart Cleanup (Shipped)** | `akouo-cleanup-v1-Q8_0` (Qwen3-0.6B LoRA) | Apache-2.0 | 610 MB | GGUF (`Q8_0`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) |
 | **Smart Cleanup (Compact)** | `akouo-cleanup-v1-Q4_K_M` (Qwen3-0.6B LoRA) | Apache-2.0 | 378 MB | GGUF (`Q4_K_M`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) |
 
@@ -109,7 +110,8 @@ xychart-beta
 | **No Account / No Telemetry** | ✅ | ✅ | ❌ | ✅ | ✅ |
 | **LLM Smart Formatting (Corrections, Lists, Fillers)** | ✅ (Local Qwen3-0.6B) | ❌ Basic punctuation | ✅ (Cloud) | ✅ (Pro / LLM modes) | ⚠️ Limited |
 | **Anti-Hallucination Safety Guard** | ✅ Deterministic Guard | N/A | Proprietary | ❌ | ❌ |
-| **ASR Engine** | Parakeet TDT 0.6B v2 | Apple Speech | Cloud ASR | Whisper / Parakeet | Whisper |
+| **ASR Engine** | Parakeet TDT 0.6B v2 / v3 (25 langs) | Apple Speech | Cloud ASR | Whisper / Parakeet | Whisper |
+| **App-Aware Formatting** | ✅ (Chat / Code / Natural) | ❌ | ✅ (Cloud) | ✅ (Pro modes) | ❌ |
 | **End-to-End p50 Latency (Apple M3)** | **~54 ms** | Low | Network-bound | Varies by model | Varies by model |
 
 ---

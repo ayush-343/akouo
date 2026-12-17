@@ -8,6 +8,9 @@ import Foundation
     s.trigger = .rightOption
     s.keepAudio = true
     s.vocabulary = [VocabularyEntry(spoken: "a kuo", replacement: "Akouo")]
+    s.asrModel = .parakeetV3
+    s.appAwareFormatting = false
+    s.appStyleOverrides = ["com.apple.mail": .chat]
     s.save(to: d)
     #expect(AppSettings.load(from: d) == s)
 }
@@ -18,9 +21,12 @@ import Foundation
     #expect(s.keepAudio == false)
     #expect(s.cleanupEnabled)
     #expect(s.vocabulary.isEmpty)
+    #expect(s.asrModel == .parakeetV2)
+    #expect(s.appAwareFormatting == true)
+    #expect(s.appStyleOverrides.isEmpty)
 }
 
-@Test func settingsDecodesLegacyV01PayloadWithoutVocabulary() {
+@Test func settingsDecodesLegacyV01PayloadWithoutNewFields() {
     let d = UserDefaults(suiteName: "legacy-\(UUID())")!
     let legacyJSON = """
     {"trigger":"rightCommand","launchAtLogin":true,"cleanupEnabled":false,"keepAudio":true,"onboardingComplete":true}
@@ -34,4 +40,7 @@ import Foundation
     #expect(s.keepAudio == true)
     #expect(s.onboardingComplete == true)
     #expect(s.vocabulary.isEmpty)
+    #expect(s.asrModel == .parakeetV2)
+    #expect(s.appAwareFormatting == true)
+    #expect(s.appStyleOverrides.isEmpty)
 }

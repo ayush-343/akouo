@@ -63,11 +63,13 @@ enum CleanupModelState: Equatable {
     // MARK: Model
 
     func loadModel() async {
+        let choice = settings.asrModel
         modelState = .loading
         do {
             // FluidAudio reports no fine-grained progress, so the UI shows an indeterminate spinner.
-            let transcriber = try await ParakeetTranscriber.load { _ in }
+            let transcriber = try await ParakeetTranscriber.load(choice: choice) { _ in }
             await transcriber.warmUp()
+            guard settings.asrModel == choice else { return }
             self.transcriber = transcriber
             rebuildSession()
             modelState = .ready
@@ -233,6 +235,10 @@ enum CleanupModelState: Equatable {
         settings.save(to: .standard)
         if settings.trigger != old.trigger { stopMonitor(); refreshPermissions() }
         if settings.micDeviceUID != old.micDeviceUID { rebuildSession() }
+        if settings.asrModel != old.asrModel {
+            cancelActiveDictation()
+            Task { await loadModel() }
+        }
         if settings.launchAtLogin != old.launchAtLogin {
             do {
                 if settings.launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -243,7 +249,7 @@ enum CleanupModelState: Equatable {
     // MARK: Windows
 
     func showOnboarding() { show("onboarding", title: "Welcome to Akouo", size: NSSize(width: 440, height: 360), OnboardingView(controller: self)) }
-    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 460, height: 420), SettingsView(controller: self)) }
+    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 460, height: 470), SettingsView(controller: self)) }
     func showAbout() { show("about", title: "About Akouo", size: NSSize(width: 380, height: 390), AboutView()) }
 
     private func show<V: View>(_ id: String, title: String, size: NSSize, _ view: V) {
@@ -287,7 +293,11 @@ private actor CleanerRouter: Cleaner {
         } else {
             cleaned = await filler.clean(text)
         }
-        return VocabularyReplacer.apply(cleaned, entries: settings.vocabulary)
+        let withVocabulary = VocabularyReplacer.apply(cleaned, entries: settings.vocabulary)
+        guard settings.appAwareFormatting else { return withVocabulary }
+        let bundleID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+        let style = AppContextFormatter.style(forBundleID: bundleID, overrides: settings.appStyleOverrides)
+        return AppContextFormatter.format(withVocabulary, style: style)
     }
 }
 

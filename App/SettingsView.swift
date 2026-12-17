@@ -14,7 +14,7 @@ struct SettingsView: View {
                 .tabItem { Label("Dictionary", systemImage: "character.book.closed") }
         }
         .padding(.top, 8)
-        .frame(width: 460, height: 420)
+        .frame(width: 460, height: 470)
     }
 }
 
@@ -35,7 +35,14 @@ private struct GeneralSettingsTab: View {
                 Text("System default").tag(String?.none)
                 ForEach(mics, id: \.uniqueID) { Text($0.localizedName).tag(String?.some($0.uniqueID)) }
             }
+            Picker("Speech model", selection: $controller.settings.asrModel) {
+                ForEach(ASRModelChoice.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
             Toggle("Launch at login", isOn: $controller.settings.launchAtLogin)
+            Toggle("App-aware formatting", isOn: $controller.settings.appAwareFormatting)
+            Text("Adapts trailing punctuation for chat apps (Slack, Messages) and terminals/IDEs.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             Toggle("Smart formatting & filler removal", isOn: $controller.settings.cleanupEnabled)
             smartFormattingRow
             Toggle("Keep audio recordings", isOn: $controller.settings.keepAudio)
