@@ -15,7 +15,7 @@ public final class CleanupModelStore: Sendable {
     }
 
     public static let defaultRemoteBase = URL(
-        string: "https://huggingface.co/ayush-343/akouo-cleanup/resolve/main"
+        string: "https://huggingface.co/JustCoding343/akouo-cleanup/resolve/main"
     )!
 
     public init(directory: URL = defaultDirectory, remoteBase: URL = defaultRemoteBase) {
