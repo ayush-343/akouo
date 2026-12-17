@@ -11,7 +11,9 @@ struct MenuContent: View {
         }
         Divider()
         Button("Settings…") { controller.showSettings() }
-        Button("Check for Updates…") { controller.updater.checkForUpdates(nil) }
+        if let updater = controller.updater {
+            Button("Check for Updates…") { updater.checkForUpdates(nil) }
+        }
         Button("About Akouo") { controller.showAbout() }
         Button("Quit Akouo") { NSApplication.shared.terminate(nil) }
             .keyboardShortcut("q")

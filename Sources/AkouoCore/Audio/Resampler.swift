@@ -59,11 +59,11 @@ public struct Resampler {
         else { return nil }
         mono.frameLength = buffer.frameLength
         let frames = Int(buffer.frameLength)
-        let stride = buffer.stride
+        let interleaved = buffer.format.isInterleaved
         let dst = mono.floatChannelData![0]
         for i in 0..<frames {
             var sum: Float = 0
-            for c in 0..<count { sum += data[c][i * stride] }
+            for c in 0..<count { sum += interleaved ? data[0][i * count + c] : data[c][i] }
             dst[i] = sum / Float(count)
         }
         return mono

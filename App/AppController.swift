@@ -21,7 +21,12 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
     private var pollTimer: Timer?
     private var windows: [String: NSWindow] = [:]
     let indicator = IndicatorPanel()
-    let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    /// nil until a real Sparkle public key replaces the placeholder in project.yml.
+    let updater: SPUStandardUpdaterController? = {
+        let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String
+        guard let key, !key.isEmpty, key != "REPLACE_WITH_SPARKLE_PUBLIC_KEY" else { return nil }
+        return SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    }()
 
     var level: Float { recorder?.level ?? 0 }
     var tapActive: Bool { permissions.tapActive }
@@ -67,13 +72,14 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
 
     private func rebuildSession() {
         guard let transcriber else { return }
+        cancelActiveDictation()
         recorder = makeRecorder()
         let inserter = TextInserter(pasteboard: SystemPasteboard(), keys: SystemKeys(), secure: SystemSecureInput())
         let cleaner = SettingsCleaner()
         let session = DictationSession(audio: recorder, transcriber: transcriber, cleaner: cleaner, inserter: inserter)
         session.onSaveAudio = { [weak self] samples in
             guard self?.settings.keepAudio == true else { return }
-            WAVWriter.saveRecording(samples)
+            Task.detached(priority: .utility) { WAVWriter.saveRecording(samples) }
         }
         self.session = session
         sessionObserver = session.$phase.sink { [weak self] in self?.phaseChanged($0) }
@@ -105,7 +111,13 @@ enum ModelState: Equatable { case loading, ready, failed(String) }
         if monitor.start() { self.monitor = monitor }
     }
 
+    private func cancelActiveDictation() {
+        guard let session else { return }
+        Task { await session.handle(.cancel) }
+    }
+
     private func stopMonitor() {
+        cancelActiveDictation()
         monitor?.stop()
         monitor = nil
         gesture.reset()
@@ -187,12 +199,13 @@ enum WAVWriter {
     static func saveRecording(_ samples: [Float]) {
         let pcm = samples.map { Int16(max(-1, min(1, $0)) * Float(Int16.max)) }
         var data = Data()
+        data.reserveCapacity(44 + pcm.count * 2)
         func put<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
         data.append(contentsOf: Array("RIFF".utf8)); put(UInt32(36 + pcm.count * 2))
         data.append(contentsOf: Array("WAVEfmt ".utf8)); put(UInt32(16)); put(UInt16(1)); put(UInt16(1))
         put(UInt32(16000)); put(UInt32(32000)); put(UInt16(2)); put(UInt16(16))
         data.append(contentsOf: Array("data".utf8)); put(UInt32(pcm.count * 2))
-        for s in pcm { put(s) }
+        data.append(contentsOf: pcm.withUnsafeBytes { Data($0) })  // Int16 is little-endian on all Apple Silicon/Intel Macs
         let folder = recordingsFolder
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let name = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")

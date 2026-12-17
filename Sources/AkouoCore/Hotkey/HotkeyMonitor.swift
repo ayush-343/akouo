@@ -26,9 +26,10 @@ public final class HotkeyMonitor: @unchecked Sendable {
             monitor.handle(type: type, event: event)
             return Unmanaged.passUnretained(event)
         }
+        let retained = Unmanaged.passRetained(self).toOpaque()
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
                                           eventsOfInterest: mask, callback: callback,
-                                          userInfo: Unmanaged.passUnretained(self).toOpaque()) else { return false }
+                                          userInfo: retained) else { Unmanaged<HotkeyMonitor>.fromOpaque(retained).release(); return false }
         self.tap = tap
         let source = CFMachPortCreateRunLoopSource(nil, tap, 0)!
         let ready = DispatchSemaphore(value: 0)
@@ -38,6 +39,13 @@ public final class HotkeyMonitor: @unchecked Sendable {
             CGEvent.tapEnable(tap: tap, enable: true)
             ready.signal()
             CFRunLoopRun()
+            // Tap thread is done: tear down here so no other thread touches tap/triggerDown.
+            CGEvent.tapEnable(tap: tap, enable: false)
+            CFMachPortInvalidate(tap)
+            self?.tap = nil
+            self?.runLoop = nil
+            self?.triggerDown = false
+            Unmanaged<HotkeyMonitor>.fromOpaque(retained).release()
         }
         thread.name = "akouo.hotkey"
         self.thread = thread
@@ -46,15 +54,11 @@ public final class HotkeyMonitor: @unchecked Sendable {
         return true
     }
 
+    /// Asks the tap thread to tear the tap down; returns without waiting.
     public func stop() {
-        guard let tap else { return }
-        CGEvent.tapEnable(tap: tap, enable: false)
-        if let runLoop { CFRunLoopStop(runLoop) }
-        CFMachPortInvalidate(tap)
-        self.tap = nil
-        runLoop = nil
-        thread = nil
-        triggerDown = false
+        guard let runLoop else { return }
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { CFRunLoopStop(CFRunLoopGetCurrent()) }
+        CFRunLoopWakeUp(runLoop)
     }
 
     private func handle(type: CGEventType, event: CGEvent) {
@@ -65,7 +69,7 @@ public final class HotkeyMonitor: @unchecked Sendable {
         let now = ProcessInfo.processInfo.systemUptime
         let keycode = event.getIntegerValueField(.keyboardEventKeycode)
         if type == .keyDown {
-            if keycode == 53 { onEvent(.escape) }
+            if keycode == 53 { onEvent(.escape) } else if triggerDown { onEvent(.chord) }
             return
         }
         guard type == .flagsChanged else { return }

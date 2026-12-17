@@ -63,3 +63,18 @@ import Testing
     _ = g.handle(.escape)
     #expect(g.handle(.down(at: 1)) == .arm)
 }
+
+@Test func chordWhileHeldCancels() {
+    var g = HotkeyGesture()
+    _ = g.handle(.down(at: 0))
+    #expect(g.handle(.chord) == .cancel)
+    #expect(g.handle(.up(at: 1)) == nil)
+    #expect(g.handle(.down(at: 2)) == .arm)
+}
+
+@Test func chordWhenIdleIgnored() {
+    var g = HotkeyGesture()
+    #expect(g.handle(.chord) == nil)
+    #expect(g.handle(.up(at: 1)) == nil)
+    #expect(g.handle(.down(at: 2)) == .arm)
+}

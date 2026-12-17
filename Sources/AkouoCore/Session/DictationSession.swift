@@ -29,6 +29,7 @@ public enum SessionPhase: Equatable {
         if phase == .processing { return }
         switch action {
         case .arm:
+            if case .recording = phase { return }
             do {
                 try audio.start()
                 phase = .recording(handsFree: false)

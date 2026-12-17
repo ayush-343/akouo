@@ -46,3 +46,16 @@ extension Double {
     #expect(abs(out.count - 16_000) <= 160)
     #expect(dominantFrequency(out, rate: 16_000).isApproximately(440, within: 5))
 }
+
+@Test func resamplesInterleavedStereo() {
+    let rate = 48_000.0
+    let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2, interleaved: true)!
+    let frames = AVAudioFrameCount(rate)
+    let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames)!
+    buf.frameLength = frames
+    let s = sine(freq: 440, amp: 0.5, rate: rate, seconds: 1)
+    for i in 0..<Int(frames) { buf.floatChannelData![0][i * 2] = s[i]; buf.floatChannelData![0][i * 2 + 1] = s[i] }
+    let out = Resampler(inputRate: rate, channels: 2).convert(buf)
+    #expect(abs(out.count - 16_000) <= 160)
+    #expect(dominantFrequency(out, rate: 16_000).isApproximately(440, within: 5))
+}

@@ -3,6 +3,7 @@ import CoreAudio
 import Foundation
 
 public final class MicrophoneRecorder: AudioCapturing, @unchecked Sendable {
+    nonisolated(unsafe) private static var loggedFallback = false
     private let deviceUID: String?
     private let maxSamples: Int
     private let onLimitReached: () -> Void
@@ -21,9 +22,14 @@ public final class MicrophoneRecorder: AudioCapturing, @unchecked Sendable {
     public var level: Float { lock.withLock { currentLevel } }
 
     public func start() throws {
+        if engine != nil { _ = stop() }
         lock.withLock { samples = []; currentLevel = 0; limitFired = false }
         let engine = AVAudioEngine()
-        if let deviceUID { try Self.select(deviceUID: deviceUID, on: engine) }
+        if let deviceUID {
+            do { try Self.select(deviceUID: deviceUID, on: engine) } catch {
+                if !Self.loggedFallback { Self.loggedFallback = true; NSLog("Akouo: saved microphone not found, using the system default") }
+            }
+        }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.micUnavailable }

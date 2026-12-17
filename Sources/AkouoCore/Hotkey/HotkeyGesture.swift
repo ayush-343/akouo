@@ -5,6 +5,8 @@ public enum HotkeyEvent: Equatable {
     case down(at: TimeInterval)
     case up(at: TimeInterval)
     case escape
+    /// Another key was pressed while the trigger is held (a shortcut such as Fn+Delete).
+    case chord
 }
 
 /// What the dictation session should do in response to a hotkey event.
@@ -82,7 +84,7 @@ public struct HotkeyGesture {
             state = .idle
             return nil
 
-        case (.held, .escape):
+        case (.held, .escape), (.held, .chord):
             state = .ignoringUp
             lastDiscardUp = nil
             return .cancel

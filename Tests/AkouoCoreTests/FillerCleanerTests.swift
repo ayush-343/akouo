@@ -6,3 +6,4 @@ import Testing
 @Test func keepsWordsContainingFillers() async { #expect(await FillerCleaner().clean("The umbrella is under the erm-free hammock.") == "The umbrella is under the erm-free hammock.") }
 @Test func capitalizesAfterSentenceStart() async { #expect(await FillerCleaner().clean("Done. Uh, next one.") == "Done. Next one.") }
 @Test func onlyFillersBecomesEmpty() async { #expect(await FillerCleaner().clean("Um, uh.") == "") }
+@Test func doesNotCapitalizeUntouchedText() async { #expect(await FillerCleaner().clean("iPhone sales are up.") == "iPhone sales are up.") }

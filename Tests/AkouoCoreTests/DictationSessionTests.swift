@@ -105,6 +105,11 @@ private final class FakeInserter: TextInserting, @unchecked Sendable {
         cont.yield(); await finishing.value
         #expect(s.phase == .finished("Hello there."))
     }
+    @Test func armWhileRecordingIsIgnored() async {
+        let r = makeSession(); let s = r.session
+        await s.handle(.arm); await s.handle(.arm)
+        #expect(s.phase == .recording(handsFree: false)); #expect(r.audio.startCount == 1)
+    }
     @Test func micUnavailable() async {
         let s = makeSession(audioStartThrows: true).session
         await s.handle(.arm)
