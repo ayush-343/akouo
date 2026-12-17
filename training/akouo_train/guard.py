@@ -5,7 +5,9 @@ Ported line-by-line to Swift; both implementations run shared/guard_cases.json.
 check(inp, out) is true iff words(out) is a subsequence of words(inp) and every
 maximal run of input words skipped by the alignment is either
   (a) only fillers,
-  (b) only fillers and list-cue words, while `out` has list layout, or
+  (b) only fillers and list-cue words, while `out` has list layout (a digit
+      token counts as a list cue only right after "number" or "item" in the
+      same run), or
   (c) a correction run: at most MAX_CORRECTION_WORDS words containing a
       correction cue, with at least one non-filler word before the first cue
       (the wrong span), ending in a cue (fillers aside), and followed by a
@@ -19,6 +21,7 @@ import re
 from .config import CORRECTION_CUES, FILLERS, LIST_CUE_WORDS
 
 MAX_CORRECTION_WORDS = 12
+_NUMBERING_WORDS = frozenset({"number", "item"})
 
 _MARKER = re.compile(r"^[ \t]*(?:\d+[.)]|[-*•])[ \t]+", re.MULTILINE)
 _WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)*")
@@ -34,6 +37,17 @@ def words(text: str) -> list[str]:
 
 def has_list_layout(text: str) -> bool:
     return _MARKER.search(text) is not None
+
+
+def _is_list_run(run: list[str]) -> bool:
+    """Only fillers, list-cue words, and digits right after "number"/"item"."""
+    for idx, w in enumerate(run):
+        if w in FILLERS or w in LIST_CUE_WORDS:
+            continue
+        if w.isdigit() and idx > 0 and run[idx - 1] in _NUMBERING_WORDS:
+            continue
+        return False
+    return True
 
 
 def _cue_spans(run: list[str]) -> list[tuple[int, int]]:
@@ -71,7 +85,7 @@ def check(inp: str, out: str) -> bool:
     a, b = words(inp), words(out)
     if not b:
         return all(w in FILLERS for w in a)
-    droppable = FILLERS | LIST_CUE_WORDS if has_list_layout(out) else FILLERS
+    layout = has_list_layout(out)
     n, m = len(a), len(b)
 
     # free[i][j]: a[:i] aligned to b[:j], next step may skip or match.
@@ -90,7 +104,8 @@ def check(inp: str, out: str) -> bool:
                 continue
             for k in range(i + 1, n + 1):
                 run = a[i:k]
-                only_droppable = all(w in droppable for w in run)
+                only_droppable = (_is_list_run(run) if layout
+                                  else all(w in FILLERS for w in run))
                 if only_droppable or (k < n and j < m and _is_correction(run)):
                     held[k][j] = True
                 elif len(run) >= MAX_CORRECTION_WORDS:

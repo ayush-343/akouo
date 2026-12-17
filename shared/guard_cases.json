@@ -144,6 +144,24 @@
     "why": "'number', 'and', 'finally' dropped with list layout; 'wait' kept"
   },
   {
+    "input": "Number 1, milk. Number 2, eggs.",
+    "output": "1. Milk.\n2. Eggs.",
+    "ok": true,
+    "why": "digits right after 'number' dropped with list layout"
+  },
+  {
+    "input": "Item 2 milk and item 3 eggs",
+    "output": "- milk\n- eggs",
+    "ok": true,
+    "why": "digits right after 'item' dropped with list layout"
+  },
+  {
+    "input": "I have 2 cats, a dog and a fish.",
+    "output": "I have:\n- cats\n- a dog\n- a fish",
+    "ok": false,
+    "why": "bare digit not after 'number'/'item' is not a list cue"
+  },
+  {
     "input": "First, book the flights, second, reserve the hotel.",
     "output": "Book the flights, reserve the hotel.",
     "ok": false,

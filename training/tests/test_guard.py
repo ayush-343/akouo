@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from akouo_train.config import SHARED
 from akouo_train.guard import check, words
 
@@ -16,11 +18,17 @@ def test_think_rejected(): assert not check("Hi.", "<think></think>Hi.")
 def test_preamble_rejected(): assert not check("Hi there.", "Here is the formatted text: Hi there.")
 
 
-def test_cases_file():
-    cases = json.load(open(SHARED / "guard_cases.json", encoding="utf-8"))
-    assert len(cases) >= 40
-    for c in cases:
-        assert check(c["input"], c["output"]) == c["ok"], c["why"]
+CASES = json.load(open(SHARED / "guard_cases.json", encoding="utf-8"))
+
+
+def test_cases_file_size():
+    assert len(CASES) >= 40
+
+
+@pytest.mark.parametrize("case", CASES, ids=[f"{i}:{c['why']}" for i, c in enumerate(CASES)])
+def test_cases_file(case):
+    assert check(case["input"], case["output"]) == case["ok"], (
+        f"{case['why']}: input={case['input']!r} output={case['output']!r} expected ok={case['ok']}")
 
 
 def test_words_normalises_case_apostrophes_and_markers():
