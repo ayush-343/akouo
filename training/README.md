@@ -40,7 +40,7 @@ file to redo it). Generation (01) and TTS/ASR (03) also resume row by row inside
 
 ## Owner steps
 
-1. In `00_setup`, set `REPO_URL` to the repo (it must contain the `training/` and `shared/` folders).
+1. `00_setup` clones https://github.com/ayush-343/akouo.git at branch `claude/cleanup-training-1d30c7` (change `BRANCH` once merged).
 2. Run `00` to `06` in order for run `v1`.
 3. On the first `03` run, verify the Kokoro and NeMo calls (`KokoroSpeaker`, `ParakeetRecognizer`); they were written
    from docs and have not run on a GPU yet.
