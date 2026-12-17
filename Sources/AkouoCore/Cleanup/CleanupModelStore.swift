@@ -96,6 +96,21 @@ public final class CleanupModelStore: Sendable {
         return (finalModelURL, manifest)
     }
 
+    /// Removes the installed cleanup model and manifest from disk so users can reclaim space or re-download.
+    public func removeInstalled() throws {
+        let fm = FileManager.default
+        let manifestURL = directory.appendingPathComponent("manifest.json")
+        if let manifest = try? ModelManifest.load(from: manifestURL) {
+            let modelURL = directory.appendingPathComponent(Self.modelFilename(for: manifest))
+            if fm.fileExists(atPath: modelURL.path) {
+                try fm.removeItem(at: modelURL)
+            }
+        }
+        if fm.fileExists(atPath: manifestURL.path) {
+            try fm.removeItem(at: manifestURL)
+        }
+    }
+
     private func downloadFile(
         from url: URL,
         progress: @escaping @Sendable (Double) -> Void

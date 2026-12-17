@@ -1,14 +1,30 @@
 import Foundation
 
-public struct AppSettings: Codable, Equatable {
+public struct AppSettings: Codable, Equatable, Sendable {
     public var trigger: TriggerKey = .fn
     public var micDeviceUID: String? = nil
     public var launchAtLogin = false
     public var cleanupEnabled = true
     public var keepAudio = false
     public var onboardingComplete = false
+    public var vocabulary: [VocabularyEntry] = []
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case trigger, micDeviceUID, launchAtLogin, cleanupEnabled, keepAudio, onboardingComplete, vocabulary
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        trigger = try c.decodeIfPresent(TriggerKey.self, forKey: .trigger) ?? .fn
+        micDeviceUID = try c.decodeIfPresent(String.self, forKey: .micDeviceUID)
+        launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false
+        cleanupEnabled = try c.decodeIfPresent(Bool.self, forKey: .cleanupEnabled) ?? true
+        keepAudio = try c.decodeIfPresent(Bool.self, forKey: .keepAudio) ?? false
+        onboardingComplete = try c.decodeIfPresent(Bool.self, forKey: .onboardingComplete) ?? false
+        vocabulary = try c.decodeIfPresent([VocabularyEntry].self, forKey: .vocabulary) ?? []
+    }
 
     private static let key = "akouo.settings"
 

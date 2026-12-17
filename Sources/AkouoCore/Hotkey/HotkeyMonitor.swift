@@ -1,7 +1,7 @@
 import Foundation
 import CoreGraphics
 
-public enum TriggerKey: String, CaseIterable, Codable { case fn, rightOption, rightCommand }
+public enum TriggerKey: String, CaseIterable, Codable, Sendable { case fn, rightOption, rightCommand }
 
 /// Listen-only global event tap that turns trigger-key and Esc events into `HotkeyEvent`s.
 public final class HotkeyMonitor: @unchecked Sendable {

@@ -19,6 +19,7 @@ enum CleanupModelState: Equatable {
     @Published private(set) var permissions = PermissionState(microphone: .notDetermined, accessibility: .notDetermined, tapActive: false)
     @Published private(set) var modelState: ModelState = .loading
     @Published private(set) var cleanupModelState: CleanupModelState = .notInstalled
+    @Published private(set) var history = DictationHistory()
     @Published var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
 
     private(set) var recorder: MicrophoneRecorder!
@@ -123,6 +124,27 @@ enum CleanupModelState: Equatable {
         }
     }
 
+    func removeCleanupModel() async {
+        await cleanerRouter.setQwen(nil)
+        do {
+            try cleanupStore.removeInstalled()
+            cleanupModelState = .notInstalled
+        } catch {
+            NSLog("Akouo: failed to remove cleanup model: \(error)")
+            cleanupModelState = .failed(error.localizedDescription)
+        }
+    }
+
+    func copyHistoryItem(_ item: DictationHistoryItem) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(item.text, forType: .string)
+    }
+
+    func clearHistory() {
+        history.clear()
+    }
+
     private func makeRecorder() -> MicrophoneRecorder {
         MicrophoneRecorder(deviceUID: settings.micDeviceUID, onLimitReached: { [weak self] in
             Task { @MainActor in self?.limitReached() }
@@ -194,8 +216,13 @@ enum CleanupModelState: Equatable {
         phase = new
         // Session left recording without a gesture action (limit, failure): resync the gesture.
         switch new {
-        case .idle, .finished, .failed: gesture.reset()
-        case .recording, .processing: break
+        case .finished(let text):
+            history.record(text)
+            gesture.reset()
+        case .idle, .failed:
+            gesture.reset()
+        case .recording, .processing:
+            break
         }
         indicator.update(for: new)
     }
@@ -216,7 +243,7 @@ enum CleanupModelState: Equatable {
     // MARK: Windows
 
     func showOnboarding() { show("onboarding", title: "Welcome to Akouo", size: NSSize(width: 440, height: 360), OnboardingView(controller: self)) }
-    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 420, height: 390), SettingsView(controller: self)) }
+    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 460, height: 420), SettingsView(controller: self)) }
     func showAbout() { show("about", title: "About Akouo", size: NSSize(width: 380, height: 390), AboutView()) }
 
     private func show<V: View>(_ id: String, title: String, size: NSSize, _ view: V) {
@@ -251,13 +278,16 @@ private actor CleanerRouter: Cleaner {
     }
 
     func clean(_ text: String) async -> String {
-        guard AppSettings.load(from: .standard).cleanupEnabled else {
-            return await passthrough.clean(text)
+        let settings = AppSettings.load(from: .standard)
+        let cleaned: String
+        if !settings.cleanupEnabled {
+            cleaned = await passthrough.clean(text)
+        } else if let qwen {
+            cleaned = await qwen.clean(text)
+        } else {
+            cleaned = await filler.clean(text)
         }
-        if let qwen {
-            return await qwen.clean(text)
-        }
-        return await filler.clean(text)
+        return VocabularyReplacer.apply(cleaned, entries: settings.vocabulary)
     }
 }
 

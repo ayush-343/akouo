@@ -16,7 +16,8 @@ No account. No subscription. No cloud. No analytics.
 - **Fully Open Source & Open Weights**: MIT-licensed native Swift/SwiftUI macOS app, reproducible Python/Colab training pipeline in [`training/`](training/), and open-weight GGUF cleanup models on [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup).
 - **Fast On-Device Speech Recognition**: Powered by **NVIDIA Parakeet TDT 0.6B v2** (CC-BY-4.0) running natively on Apple Silicon via [FluidAudio](https://github.com/FluidInference/FluidAudio).
 - **Optional Smart Formatting (Open Weights)**: Fine-tuned **Qwen3-0.6B** (`akouo-cleanup-v1`, Apache-2.0) running locally via [llama.cpp](https://github.com/ggml-org/llama.cpp) removes filler words, fixes mid-sentence self-corrections, formats spoken lists, and adds quotes — protected by a deterministic **Guard** that prevents hallucinations and over-editing (`0.0%` over-edit on the frozen 500-case exam).
-- **Smooth Loudness-Reactive Voice UI**: Floating borderless glass indicator with a fluid rotating gradient aura and waveform that smoothly expands and contracts with your voice loudness.
+- **Smooth Loudness-Reactive Voice UI**: Floating borderless glass indicator with a fluid rotating gradient aura and waveform that smoothly expands and contracts with your voice loudness — plus a distinct emerald lock cue in double-tap **hands-free** mode.
+- **Personal Dictionary & Recent History**: Add custom names, acronyms, and spoken-to-written replacements in Settings, and 1-click copy recent dictations from the menu bar (kept strictly in RAM, never written to disk).
 - **Privacy First**: Audio stays on your Mac and is discarded immediately after transcription (unless you opt in to *Keep audio*).
 
 ---
@@ -115,11 +116,20 @@ xychart-beta
 
 ## Install
 
+### Option A: Direct Download (DMG)
+
 1. Download `Akouo-<version>.dmg` from the [latest release](https://github.com/ayush-343/akouo/releases/latest), open it, and drag **Akouo** to Applications.
 2. Akouo is not notarized (no Apple Developer account), so macOS blocks the first launch. Open Akouo once and dismiss the warning.
 3. Open **System Settings → Privacy & Security**, scroll down to the message that Akouo was blocked, and click **Open Anyway**.
 4. Confirm with your password or Touch ID, then click **Open** in the final dialog.
 5. Follow onboarding to grant permissions and download the speech model (one time, ~0.6 GB). You can also enable Smart Formatting in Settings to download `akouo-cleanup-v1` (610 MB).
+
+### Option B: Homebrew Cask
+
+```sh
+brew tap ayush-343/akouo https://github.com/ayush-343/akouo
+brew install --cask akouo
+```
 
 Akouo updates itself through Sparkle (menu bar → *Check for Updates*).
 

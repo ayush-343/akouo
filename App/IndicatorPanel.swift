@@ -267,7 +267,7 @@ private struct IndicatorView: View {
         palette: [Color]
     ) -> some View {
         switch phase {
-        case .recording:
+        case .recording(let handsFree):
             HStack(spacing: 12) {
                 ReactiveGradientOrb(level: fast, glow: glow, palette: palette)
                     .frame(width: 24, height: 24)
@@ -275,10 +275,18 @@ private struct IndicatorView: View {
                 SmoothGradientWave(level: fast, phase: flow, palette: palette)
                     .frame(height: 28)
 
-                Text(elapsed(now))
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.82))
+                HStack(spacing: 5) {
+                    if handsFree {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(palette[0])
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                    Text(elapsed(now))
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.82))
+                }
             }
         case .processing:
             HStack(spacing: 10) {
@@ -305,6 +313,7 @@ private struct IndicatorView: View {
 
     private func pillWidth(for phase: SessionPhase) -> CGFloat {
         switch phase {
+        case .recording(let handsFree): handsFree ? 242 : Self.pillWidth
         case .failed(.cantTypeHere): 268
         case .failed: 210
         case .processing: 164
@@ -324,6 +333,14 @@ private struct IndicatorView: View {
 
     private func gradientPalette(for phase: SessionPhase) -> [Color] {
         switch phase {
+        case .recording(let handsFree) where handsFree:
+            return [
+                Color(red: 0.20, green: 0.88, blue: 0.68), // luminous emerald
+                Color(red: 0.16, green: 0.78, blue: 0.90), // bright teal-cyan
+                Color(red: 0.36, green: 0.54, blue: 0.98), // cobalt blue
+                Color(red: 0.56, green: 0.40, blue: 0.96), // soft violet
+                Color(red: 0.20, green: 0.88, blue: 0.68)  // wrap seamlessly
+            ]
         case .recording:
             return [
                 Color(red: 0.22, green: 0.78, blue: 0.98), // bright cyan

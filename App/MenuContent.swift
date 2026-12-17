@@ -9,6 +9,23 @@ struct MenuContent: View {
         if controller.permissions.needsOnboarding {
             Button("Permissions needed…") { controller.showOnboarding() }
         }
+        if let latest = controller.history.latest {
+            Divider()
+            Button("Copy Last Dictation") {
+                controller.copyHistoryItem(latest)
+            }
+            Menu("Recent Dictations") {
+                ForEach(controller.history.items) { item in
+                    Button(item.preview()) {
+                        controller.copyHistoryItem(item)
+                    }
+                }
+                Divider()
+                Button("Clear History") {
+                    controller.clearHistory()
+                }
+            }
+        }
         Divider()
         Button("Settings…") { controller.showSettings() }
         if let updater = controller.updater {
@@ -24,9 +41,12 @@ struct MenuContent: View {
         if case .failed = controller.modelState { return "⚠︎ Model failed to load" }
         if !controller.tapActive { return "⚠︎ Accessibility permission needed" }
         switch controller.phase {
-        case .recording: return "Listening…"
-        case .processing: return "Transcribing…"
-        default: return "Ready — hold \(controller.settings.trigger.displayName) to dictate"
+        case .recording(let handsFree):
+            return handsFree ? "Listening (hands-free)…" : "Listening…"
+        case .processing:
+            return "Transcribing…"
+        default:
+            return "Ready — hold \(controller.settings.trigger.displayName) to dictate"
         }
     }
 }
