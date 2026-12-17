@@ -39,6 +39,8 @@ targets:
       path: App/Akouo.entitlements
       properties:
         com.apple.security.device.audio-input: true
+        # Needed for embedded Sparkle without a Team ID; revisit once a Developer ID exists.
+        com.apple.security.cs.disable-library-validation: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.akouo.app
