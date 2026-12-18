@@ -18,7 +18,7 @@ No account. No subscription. No cloud. No analytics.
 - **Live Streaming Preview**: Watch your words appear in real time above the loudness-reactive gradient indicator as you speak.
 - **Voice Edit / Command Mode**: Highlight text in any app, hold **Right Option** (configurable in Settings), speak a command (*"make this shorter"*, *"turn into bullet points"*, *"fix grammar"*), and release — rewritten locally on-device without touching the cloud.
 - **Browser-Aware App Tone & Formatting**: Detects both native macOS apps and active browser tabs (Gmail, Outlook, Slack Web, WhatsApp Web, Discord Web, GitHub, Google Docs) to adapt tone across 5 categories (**Email**, **Work Messaging**, **Personal Messaging**, **Code & Terminal**, **Docs & General**) with 5 styles (`Formal`, `Natural`, `Casual`, `Very Casual`, `Code`), opt-in **AI Polish**, and a live style badge on the floating indicator.
-- **Optional Smart Formatting (Open Weights)**: Fine-tuned **Qwen3-0.6B** (`akouo-cleanup-v1`, Apache-2.0) running locally via [llama.cpp](https://github.com/ggml-org/llama.cpp) removes filler words, fixes mid-sentence self-corrections, formats spoken lists, and adds quotes — protected by a deterministic **Guard** that prevents hallucinations and over-editing (`0.0%` over-edit on the frozen 500-case exam).
+- **Optional Smart Formatting (Open Weights — Dual Tier)**: Choose between **`akouo-cleanup-v3` Pro** (fine-tuned **Qwen3-1.7B**, `Q4_K_M`, 1.0 GB, Apache-2.0) for best accuracy (`0.0%` over-edit, `93.0%` semantic exact on hard handwritten dictation) or **`akouo-cleanup-v1` Fast** (fine-tuned **Qwen3-0.6B**, `Q8_0`, 610 MB) for ultra-low memory — both running locally via [llama.cpp](https://github.com/ggml-org/llama.cpp) and protected by a deterministic **Guard** that prevents hallucinations and over-editing.
 - **Smooth Loudness-Reactive Voice UI**: Floating borderless glass indicator with a fluid rotating gradient aura and waveform that smoothly expands and contracts with your voice loudness — plus a distinct emerald lock cue in double-tap **hands-free** mode.
 - **Personal Dictionary & Recent History**: Add custom names, acronyms, and spoken-to-written replacements in Settings, and 1-click copy recent dictations from the menu bar (kept strictly in RAM, never written to disk).
 - **Privacy First**: Audio stays on your Mac and is discarded immediately after transcription (unless you opt in to *Keep audio*).
@@ -45,62 +45,73 @@ flowchart LR
 
 ## Open Weights & Models
 
-Every model in Akouo is open-weight and runs locally on Apple Silicon:
+Every model in Akouo is **open-weight**, **SHA-256 verified** on download, and runs **100% locally** on Apple Silicon:
 
-| Component | Model | License | Size | Format / Runtime | Source |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **Speech-to-Text (English / Multilingual)** | NVIDIA Parakeet TDT 0.6B v2 / v3 | CC-BY-4.0 | ~600 MB | CoreML / FluidAudio | Selectable in Settings |
-| **Smart Cleanup — Pro (Recommended)** | `akouo-cleanup-v3-Q4_K_M` (Qwen3-1.7B LoRA via Unsloth) | Apache-2.0 | 1.0 GB | GGUF (`Q4_K_M`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) (`manifest-pro.json`) |
-| **Smart Cleanup — Fast (Lightweight)** | `akouo-cleanup-v1-Q8_0` (Qwen3-0.6B LoRA) | Apache-2.0 | 610 MB | GGUF (`Q8_0`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) (`manifest.json`) |
+| Tier / Component | Model | Base & Recipe | License | Size | Runtime & Manifest | Source |
+| :--- | :--- | :--- | :--- | :---: | :--- | :--- |
+| **Speech-to-Text (English)** | NVIDIA Parakeet TDT 0.6B v2 | Conformer-TDT | CC-BY-4.0 | ~600 MB | CoreML / FluidAudio | Auto-downloaded in app |
+| **Speech-to-Text (25 Languages)** | NVIDIA Parakeet TDT 0.6B v3 | Conformer-TDT | CC-BY-4.0 | ~600 MB | CoreML / FluidAudio | Selectable in Settings |
+| **Smart Cleanup — Pro (Recommended)** | `akouo-cleanup-v3-Q4_K_M.gguf` | **Qwen3-1.7B** LoRA (`r=32`, Unsloth + `packing=True`, 56k pairs) | Apache-2.0 | 1.0 GB | GGUF (`Q4_K_M`) / `llama.cpp` · `manifest-pro.json` | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) |
+| **Smart Cleanup — Fast (Lightweight)** | `akouo-cleanup-v1-Q8_0.gguf` | **Qwen3-0.6B** LoRA (`r=16`, HF SFTTrainer) | Apache-2.0 | 610 MB | GGUF (`Q8_0`) / `llama.cpp` · `manifest.json` | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) |
 
-The entire training recipe — synthetic pair generation, Kokoro TTS → Parakeet ASR noise pairs, LoRA fine-tuning, GGUF quantization, and the frozen 500-case evaluation exam (`shared/exam.jsonl`) — is open source in [`training/`](training/).
+### Open-Weights Verification & Reproducibility
+
+- **Hugging Face Repository**: [`JustCoding343/akouo-cleanup`](https://huggingface.co/JustCoding343/akouo-cleanup)
+  - `akouo-cleanup-v3-Q4_K_M.gguf` (`manifest-pro.json`) — SHA-256: `8ef6430ae8f1e8f2acb1e7bf5e9fdb0f78f10fcd4c41f1209a3e3d36fbc04268`
+  - `akouo-cleanup-v1-Q8_0.gguf` (`manifest.json`) — SHA-256: `dc8c5fee4a78e082a3165b4e587db2b650b1d018412fe1b0d972ff6e040a6496`
+- **Full Training Pipeline**: Synthetic pair generation, Kokoro TTS → Parakeet ASR noise pairs, 1-click Colab Unsloth LoRA fine-tuning ([`training/notebooks/04_06_unsloth_v3.ipynb`](training/notebooks/04_06_unsloth_v3.ipynb)), GGUF quantization, and the frozen 500-case exam (`shared/exam.jsonl`) + 71-case handwritten stress set (`shared/handwritten_cases.json`) are all open source in [`training/`](training/).
 
 ---
 
-## Benchmarks (Apple M3, macOS)
+## Benchmarks & Model Comparison (Apple M3, macOS)
 
-All numbers below come directly from [`training/reports/v1-mac.json`](training/reports/v1-mac.json) and [`models/v1/report.json`](models/v1/report.json), measured locally on an **Apple M3** with `llama.cpp b13418`.
+All numbers below come directly from [`training/reports/v1-mac.json`](training/reports/v1-mac.json), [`training/reports/v2-mac.json`](training/reports/v2-mac.json), [`training/reports/v3-pro-mac.json`](training/reports/v3-pro-mac.json), and [`training/reports/v3-pro.json`](training/reports/v3-pro.json), measured locally on an **Apple M3** with `llama.cpp` Metal.
 
-### 1. Smart Formatting Accuracy by Skill (`exam.jsonl`, n = 500)
+### 1. `v1` vs `v2` (Held) vs `v3 Pro` — Overall Comparison
 
-`akouo-cleanup-v1` (`Q8_0`, shipped) jumps overall exact match from **35.2%** (raw ASR baseline) to **92.4%**, with **99.4% guard pass** and **0.0% over-edit** on already-clean sentences.
+![Akouo Cleanup Models: v1 vs v2 vs v3 Pro](docs/images/v1-v2-v3-overall.svg)
 
-```mermaid
-xychart-beta
-    title "akouo-cleanup-v1 (Q8_0) Exact Match Accuracy by Skill (%)"
-    x-axis ["Same (No-Op)", "Corrections", "Fillers", "Lists", "Quotes", "Overall", "Raw Baseline"]
-    y-axis "Exact Match (%)" 0 --> 100
-    bar [100.0, 97.0, 92.9, 81.3, 81.0, 92.4, 35.2]
-```
+| Metric | **`v1` Fast (Shipped)** | **`v2` (Held)** | **`v3 Pro` (Shipped)** |
+| :--- | :---: | :---: | :---: |
+| **Base Model & Quant** | `Qwen3-0.6B` (`Q8_0`, 610 MB) | `Qwen3-0.6B` (`Q8_0`, 610 MB) | **`Qwen3-1.7B` (`Q4_K_M`, 1.0 GB)** |
+| **Training Stack** | HF `SFTTrainer` | HF `SFTTrainer` | **Unsloth + `packing=True`, LoRA `r=32`** |
+| **Training Data** | Baseline synthetic + ASR | Expanded (~47k pairs) | **Upgraded ~56k pairs** (symmetric noise + hard negatives) |
+| **Handwritten Exact (`n = 71`, Mac M3)** | 54.9% | 42.3% (−12.6%) | **74.7% (+19.7% vs `v1`)** |
+| **Handwritten Semantic Exact (Colab)** | — | — | **93.0%** |
+| **Handwritten Guard Pass (Mac M3)** | 98.6% | 95.8% (failed gate) | **98.6%** (`100.0%` Colab) |
+| **Handwritten Over-Edit (`n = 32`, Mac M3)** | 3.1% (1/32) | 6.3% (2/32) | **0.0% (0/32)** |
+| **Handwritten Under-Edit (Mac M3)** | 2.6% | 7.7% | **2.6%** |
+| **Frozen Exam Exact / Guard / Over-Edit (`n = 500`)** | 92.4% / 99.4% / 0.0% | 92.4% / 99.4% / 0.0% | **91.6% (96.4% sem) / 99.4% / 0.0%** |
+| **Parakeet `asr_test` Exact / Guard (`n = 490`, Colab)** | 90.6% / 99.4% | 91.4% / 99.8% | **90.4% (95.5% sem) / 99.6%** |
+| **LLM Cleanup p50 (Handwritten, Mac M3)** | **105.8 ms** | 268.9 ms | 432.3 ms |
+| **E2E Audio p50 / p95 (20 WAVs, Mac M3)** | **54.0 ms** / **185.0 ms** | — | **54.1 ms** / 336.6 ms |
+| **E2E Audio WER (20 WAVs, Mac M3)** | 4.7% | 4.7% | **4.7%** |
+| **Release Status** | Live (`manifest.json`) | Held (failed 98.5% gate) | **Live (`manifest-pro.json`)** |
 
-| Skill (`exam.jsonl`) | Cases (`n`) | Raw Baseline | `Q8_0` Exact Match | `Q4_K_M` Exact Match | Guard Pass (`Q8_0`) | Over-Edit |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Same** (preserve clean text) | 176 | 100.0% | **100.0%** | 100.0% | 100.0% | **0.0%** |
-| **Corrections** (self-repairs) | 135 | 0.0% | **97.0%** | 94.8% | 99.3% | **0.0%** |
-| **Fillers** (`um`, `uh`, etc.) | 14 | 0.0% | **92.9%** | 92.9% | 100.0% | **0.0%** |
-| **Lists** (spoken → formatted) | 112 | 0.0% | **81.3%** | 88.4% | 98.2% | **0.0%** |
-| **Quotes** (spoken quotes) | 63 | 0.0% | **81.0%** | 81.0% | 100.0% | **0.0%** |
-| **Overall** | **500** | **35.2%** | **92.4%** | **93.4%** | **99.4%** | **0.0%** |
+> **Why `v2` was held & why both `v1` and `v3 Pro` ship:** `v2` tried to push harder formatting rules into the smaller `0.6B` model, which caused handwritten exact match to regress (`54.9% → 42.3%`), over-editing to double (`6.3%`), and Mac guard pass to fall below the `98.5%` ship gate (`95.8%`). Moving up to **`Qwen3-1.7B`** with Unsloth + `packing=True` in **`v3 Pro`** eliminated over-editing (`0.0%`) and jumped handwritten exact match by **+19.7%** (`93.0%` semantic exact) while keeping `v1` available as the lightweight Fast tier.
 
-### 2. End-to-End Audio Latency (20 Audio Fixtures, Apple M3)
+### 2. `v1` vs `v3 Pro` — Accuracy by Skill
 
-Full pipeline latency from audio clip to cleaned text (Parakeet TDT 0.6B v2 + Cleanup Gate + Cleanup Model):
+![v1 Fast vs v3 Pro: Handwritten Accuracy by Skill](docs/images/v1-vs-v3-skills.svg)
 
-```mermaid
-xychart-beta
-    title "End-to-End Latency on Apple M3 (ms, lower is faster)"
-    x-axis ["Filler Baseline p50", "Q4_K_M p50", "Q8_0 p50", "Filler Baseline p95", "Q4_K_M p95", "Q8_0 p95"]
-    y-axis "Latency (ms)" 0 --> 200
-    bar [55.5, 54.6, 54.0, 58.2, 162.4, 185.0]
-```
+| Skill (`exam.jsonl`, `n = 500`) | Cases (`n`) | Raw Baseline | `v1` Fast (`0.6B Q8_0`) | `v3 Pro` Strict (`1.7B`) | `v3 Pro` Semantic (`1.7B`) | Guard Pass (`v3 Pro`) | Over-Edit |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Same** (preserve clean text) | 176 | 100.0% | 100.0% | **100.0%** | **100.0%** | 100.0% | **0.0%** |
+| **Corrections** (self-repairs) | 135 | 0.0% | **97.0%** | 95.6% | 95.6% | 99.3% | **0.0%** |
+| **Fillers** (`um`, `uh`, etc.) | 14 | 0.0% | **92.9%** | 85.7% | 85.7% | 100.0% | **0.0%** |
+| **Lists** (spoken → formatted) | 112 | 0.0% | 81.3% | 78.6% | **94.6%** | 98.2% | **0.0%** |
+| **Quotes** (spoken quotes) | 63 | 0.0% | 81.0% | **84.1%** | **93.7%** | 100.0% | **0.0%** |
+| **Overall (`exam.jsonl`)** | **500** | **35.2%** | **92.4%** | **91.6%** | **96.4%** | **99.4%** | **0.0%** |
+
+### 3. End-to-End Audio Latency (20 Audio Fixtures, Apple M3)
+
+![End-to-End Audio Latency on Apple M3](docs/images/e2e-latency-m3.svg)
 
 | Configuration | Model Size | E2E p50 | E2E p95 | Fixture WER | Exam Semantic Exact | Handwritten Exact / Guard / Over-Edit |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Filler-only baseline** | — | 55.5 ms | 58.2 ms | 4.3% | — | — |
-| **`akouo-cleanup-v1-Q8_0` (Fast 0.6B)** | 610 MB | 54.0 ms | 185.0 ms | 4.7% | 92.4% | 54.9% / 98.6% / 3.1% |
+| **`akouo-cleanup-v1-Q8_0` (Fast 0.6B)** | 610 MB | **54.0 ms** | **185.0 ms** | 4.7% | 92.4% | 54.9% / 98.6% / 3.1% |
 | **`akouo-cleanup-v3-Q4_K_M` (Pro 1.7B)** | 1.0 GB | **54.1 ms** | 336.6 ms | **4.7%** | **96.4%** | **74.7% (93.0% sem) / 98.6% / 0.0%** |
-
-> **`v3 Pro` (`Qwen3-1.7B`, trained with Unsloth + `packing=True`)** achieves **0.0% over-edit** on both the frozen exam (`0/176`) and the out-of-distribution handwritten stress set (`0/32`), **93.0% semantic exact** on handwritten (`100%` same, `100%` fillers, `100%` corrections, `90.9%` lists), **95.5% semantic exact / 99.6% guard** on real Parakeet `asr_test`, and keeps end-to-end p50 latency at **54.1 ms** on Apple M3.
 
 ---
 
@@ -113,10 +124,10 @@ xychart-beta
 | **Price** | **Free** | Free (built-in) | Freemium / Paid | Freemium / Paid | Freemium / Paid |
 | **100% On-Device (No Cloud Required)** | ✅ | ✅ (Apple Silicon) | ❌ (Cloud) | ✅ (Local mode) | ✅ |
 | **No Account / No Telemetry** | ✅ | ✅ | ❌ | ✅ | ✅ |
-| **LLM Smart Formatting (Corrections, Lists, Fillers)** | ✅ (Local Qwen3-0.6B) | ❌ Basic punctuation | ✅ (Cloud) | ✅ (Pro / LLM modes) | ⚠️ Limited |
+| **LLM Smart Formatting (Corrections, Lists, Fillers)** | ✅ (Local Qwen3-1.7B Pro / 0.6B Fast) | ❌ Basic punctuation | ✅ (Cloud) | ✅ (Pro / LLM modes) | ⚠️ Limited |
 | **Anti-Hallucination Safety Guard** | ✅ Deterministic Guard | N/A | Proprietary | ❌ | ❌ |
 | **ASR Engine** | Parakeet TDT 0.6B v2 / v3 (25 langs) | Apple Speech | Cloud ASR | Whisper / Parakeet | Whisper |
-| **App-Aware Formatting** | ✅ (Chat / Code / Natural + Overrides) | ❌ | ✅ (Cloud) | ✅ (Pro modes) | ❌ |
+| **App-Aware Formatting** | ✅ (5 Categories × 5 Styles + Browser-Aware + AI Polish) | ❌ | ✅ (Cloud) | ✅ (Pro modes) | ❌ |
 | **Live Streaming Preview** | ✅ (On-Device) | ✅ | ✅ | ❌ | ❌ |
 | **Voice Edit / Command Mode** | ✅ (Local LLM + Rules) | ❌ | ✅ (Cloud) | ✅ (Pro modes) | ❌ |
 | **End-to-End p50 Latency (Apple M3)** | **~54 ms** | Low | Network-bound | Varies by model | Varies by model |
@@ -131,7 +142,7 @@ xychart-beta
 2. Akouo is not notarized (no Apple Developer account), so macOS blocks the first launch. Open Akouo once and dismiss the warning.
 3. Open **System Settings → Privacy & Security**, scroll down to the message that Akouo was blocked, and click **Open Anyway**.
 4. Confirm with your password or Touch ID, then click **Open** in the final dialog.
-5. Follow onboarding to grant permissions and download the speech model (one time, ~0.6 GB). You can also enable Smart Formatting in Settings to download `akouo-cleanup-v1` (610 MB).
+5. Follow onboarding to grant permissions and download the speech model (one time, ~0.6 GB). In **Settings → General → Formatting model**, enable Smart Formatting and choose **Pro (`akouo-cleanup-v3`, 1.0 GB, recommended)** or **Fast (`akouo-cleanup-v1`, 610 MB)**.
 
 ### Option B: Homebrew Cask
 
@@ -177,8 +188,8 @@ Packaging: `scripts/make-dmg.sh` builds `build/Akouo-<version>.dmg`; `scripts/re
 
 ## Credits
 
-- Speech recognition: **NVIDIA Parakeet TDT 0.6B v2** (CC-BY-4.0) via [FluidAudio](https://github.com/FluidInference/FluidAudio).
-- Smart formatting: Fine-tuned **[Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)** (Apache-2.0) running on-device via [llama.cpp](https://github.com/ggml-org/llama.cpp).
+- Speech recognition: **NVIDIA Parakeet TDT 0.6B v2 / v3** (CC-BY-4.0) via [FluidAudio](https://github.com/FluidInference/FluidAudio).
+- Smart formatting: Fine-tuned **[Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B)** (`akouo-cleanup-v3` Pro) & **[Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)** (`akouo-cleanup-v1` Fast), Apache-2.0, trained with [Unsloth](https://github.com/unslothai/unsloth) and running on-device via [llama.cpp](https://github.com/ggml-org/llama.cpp).
 - Updates: [Sparkle](https://sparkle-project.org).
 
 ---
