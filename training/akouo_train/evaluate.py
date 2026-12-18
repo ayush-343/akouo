@@ -40,6 +40,17 @@ def _norm(s: str) -> str:
     return "\n".join(line.rstrip() for line in s.split("\n"))
 
 
+def _semantic_norm(s: str) -> str:
+    """Normalizes harmless stylistic punctuation (trailing period, list lead-in colon, case on first char)."""
+    lines = _norm(s).split("\n")
+    if len(lines) > 1 and lines[0].endswith(":"):
+        lines[0] = lines[0][:-1]
+    joined = "\n".join(lines).strip()
+    if joined.endswith(".") and not joined.endswith(".."):
+        joined = joined[:-1]
+    return joined.lower()
+
+
 def _group(p: Pair) -> str:
     return p.skill + (" noisy" if p.noisy else "") + (" tts" if p.source == "tts" else "")
 
@@ -57,6 +68,7 @@ def _block(rows: list[tuple[Pair, str | None, str, float]]) -> dict:
     return {
         "n": n,
         "exact": sum(_norm(r[2]) == _norm(r[0].output) for r in rows) / n,
+        "semantic_exact": sum(_semantic_norm(r[2]) == _semantic_norm(r[0].output) for r in rows) / n,
         "baseline": sum(_norm(r[0].input) == _norm(r[0].output) for r in rows) / n,
         "guard_pass": sum(r[1] is not None and check(r[0].input, r[1]) for r in rows) / n,
         "over_edit": sum(r[2] != r[0].input for r in same) / len(same) if same else 0.0,
@@ -66,13 +78,26 @@ def _block(rows: list[tuple[Pair, str | None, str, float]]) -> dict:
     }
 
 
-def score(formatter: Formatter, pairs: list[Pair]) -> dict:
+def score(formatter: Formatter, pairs: list[Pair], failures_path: Path | None = None) -> dict:
+    import json
     rows = []
+    failures = []
     for p in pairs:
         t = time.perf_counter()
         out = formatter.format(p.input)
         ms = (time.perf_counter() - t) * 1000
-        rows.append((p, out, pasted(p.input, out), ms))
+        p_out = pasted(p.input, out)
+        rows.append((p, out, p_out, ms))
+        guard_ok = out is not None and check(p.input, out)
+        is_over_edit = p.skill == "same" and p_out != p.input
+        if not guard_ok or is_over_edit:
+            failures.append({
+                "skill": p.skill, "input": p.input, "expected": p.output,
+                "raw_out": out, "pasted": p_out, "guard_ok": guard_ok, "over_edit": is_over_edit,
+            })
+    if failures_path is not None:
+        failures_path.parent.mkdir(parents=True, exist_ok=True)
+        failures_path.write_text("\n".join(json.dumps(f, ensure_ascii=False) for f in failures) + ("\n" if failures else ""), encoding="utf-8")
     groups: dict[str, list] = {}
     for r in rows:
         groups.setdefault(_group(r[0]), []).append(r)

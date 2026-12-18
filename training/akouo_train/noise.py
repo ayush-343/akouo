@@ -28,22 +28,26 @@ def _noise_text(text: str, rng: random.Random) -> str:
         text = " ".join(toks)
     # Dropped full stop, lowercase next word.
     text = _FULL_STOP.sub(lambda m: " " + m.group(1).lower() if rng.random() < 0.3 else m.group(0), text)
-    # Occasional dropped trailing period (common in short unpunctuated dictations).
-    if text.endswith(".") and rng.random() < 0.25:
-        text = text[:-1]
     return text
 
 
 def noisy(pair: Pair, rng: random.Random) -> Pair | None:
     """A noisy copy of `pair`, or None if the noise changed nothing or would change words."""
     new = _noise_text(pair.input, rng)
+    out = pair.output
+    # Symmetrically drop trailing period on both input and output for short fragment simulation
+    # so the model never learns to inject periods onto unpunctuated fragments.
+    if new.endswith(".") and not new.endswith("..") and rng.random() < 0.25:
+        new = new[:-1]
+        if out.endswith(".") and not out.endswith("..") and "\n" not in out:
+            out = out[:-1]
     if new == pair.input or words(new) != words(pair.input):
         return None
     if pair.skill == "same":
         return replace(pair, input=new, output=new, noisy=True)
-    if not check(new, pair.output):
+    if not check(new, out):
         return None
-    return replace(pair, input=new, noisy=True)
+    return replace(pair, input=new, output=out, noisy=True)
 
 
 def add_noise(pairs: list[Pair], share: float = 0.5, seed: int = 1) -> list[Pair]:

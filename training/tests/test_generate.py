@@ -16,8 +16,12 @@ def test_topics_disjoint():
 
 
 def test_templates_format():
-    assert set(SKILL_PROMPTS) == {"quote_mention", "quote_direct", "quote_names_negative", "list_options", "list_steps",
-                                  "correction_value", "correction_phrase", "plain", "cue_words_negative"}
+    assert set(SKILL_PROMPTS) == {
+        "quote_mention", "quote_direct", "quote_direct_negative", "quote_names_negative",
+        "list_options", "list_steps", "list_short_numbered",
+        "correction_value", "correction_phrase", "plain",
+        "cue_words_negative", "cue_words_hard_negative",
+    }
     for p in SKILL_PROMPTS.values():
         assert "a wedding" in p.template.format(n=10, topic="a wedding")
 
@@ -144,7 +148,9 @@ def test_zero_row_reply_writes_nothing_and_is_retried(tmp_path):
     c.chat.completions.create = create
     generate(c, "m", out)
     assert not any(r["skill"] in ("list_options", "list_steps", "correction_value", "correction_phrase") for r in _rows(out))
-    assert len(bad) == 4 * (len(TRAIN_TOPICS) + 8)
+    json_skills = sum(p.output == "json" for p in SKILL_PROMPTS.values())
+    assert len(bad) == json_skills * (len(TRAIN_TOPICS) + 8)
     bad.clear()
     generate(c, "m", out)
-    assert len(bad) == 4 * (len(TRAIN_TOPICS) + 8)
+    json_skills = sum(p.output == "json" for p in SKILL_PROMPTS.values())
+    assert len(bad) == json_skills * (len(TRAIN_TOPICS) + 8)

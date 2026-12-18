@@ -35,6 +35,21 @@ struct CleanupGateTests {
         #expect(CleanupGate.needsModel("The report is uh almost done."))
     }
 
+    @Test func gateClassifiesThreeWayFastPaths() {
+        #expect(CleanupGate.classify("See you tomorrow at noon.") == .skip)
+        #expect(CleanupGate.classify("Um, the report is uh almost done.") == .fillersOnly)
+        #expect(CleanupGate.classify("Um, meet me at three actually four.") == .needsModel)
+        #expect(CleanupGate.classify("I need to buy first eggs second milk third bread") == .needsModel)
+    }
+
+    @Test func runawayRepetitionGuardRejectsLoopedOutputs() {
+        let inp = "I need to buy first eggs second milk third bread"
+        let looped = "I need to buy:\n- first eggs\n- second milk\n- third bread\nI need to buy first eggs, second milk, third bread."
+        let clean = "I need to buy:\n1. eggs\n2. milk\n3. bread"
+        #expect(QwenCleaner.hasRunawayRepetition(input: inp, output: looped) == true)
+        #expect(QwenCleaner.hasRunawayRepetition(input: inp, output: clean) == false)
+    }
+
     @Test func gateCatchesAllHandwrittenEdits() throws {
         struct HandwrittenCase: Decodable {
             let input: String

@@ -43,6 +43,14 @@ SKILL_PROMPTS: dict[str, SkillPrompt] = {p.name: p for p in [
         'The label read "handle with care". / The email subject was "urgent please reply". '
         "Vary the sentence shapes and lengths (6 to 25 words). " + _COMMON
     ), "lines"),
+    SkillPrompt("quote_direct_negative", (
+        "Write {n} finished sentences about {topic} that use reporting or label words "
+        "(said, told, asked, listed, read, reads, subject, labeled, wrote, replied) in "
+        "INDIRECT speech or ordinary prose with NO quotation marks, for example: "
+        "She said that the report was ready. / Item prices are listed on the back page. / "
+        "He told me to call back tomorrow. / The email subject was about the budget. "
+        "Do NOT use any quotation marks. Vary lengths (6 to 25 words). " + _COMMON
+    ), "lines"),
     SkillPrompt("quote_names_negative", (
         "Write {n} finished sentences about {topic} that name a title or thing, such as a "
         "book, film, song, app, company, product or place, in running text. Do NOT use any "
@@ -64,6 +72,14 @@ SKILL_PROMPTS: dict[str, SkillPrompt] = {p.name: p for p in [
         "numbering), \"after\" (a short closing sentence, or an empty string). Example: "
         '{{"before": "Here is what to do", "steps": ["Preheat the oven", "Mix the batter", '
         '"Bake for ten minutes"], "after": ""}} ' + _JSON_COMMON
+    ), "json"),
+    SkillPrompt("list_short_numbered", (
+        "Write {n} short everyday lists about {topic} (groceries, packing, meeting agendas, "
+        "priorities, ingredients, quick todos). Each is one JSON object with keys: "
+        "\"before\" (a short lead-in like \"I need to buy\", \"The agenda is\", \"Shopping list\"), "
+        "\"steps\" (a list of 2 to 5 SHORT noun phrases of 1 to 3 words each, without numbering), "
+        "\"after\" (an empty string or short closing sentence). Example: "
+        '{{"before": "The agenda is", "steps": ["budget", "hiring", "offsite"], "after": ""}} ' + _JSON_COMMON
     ), "json"),
     SkillPrompt("correction_value", (
         "Write {n} finished sentences about {topic} that state a specific value: a number, "
@@ -97,13 +113,21 @@ SKILL_PROMPTS: dict[str, SkillPrompt] = {p.name: p for p in [
         "liked it. / No problem at all. / It was our first time here. / There are two of "
         "us. Do not use quotation marks. " + _COMMON
     ), "lines"),
+    SkillPrompt("cue_words_hard_negative", (
+        "Write {n} finished sentences about {topic} that use tricky phrases literally (NOT as "
+        "corrections and NOT as lists): \"is or rather was\", \"or rather\", \"number one priority\", "
+        "\"item prices\", \"first time\", \"second thoughts\", \"scratch that itch\", \"make that call\", "
+        "\"make it work\", \"actually prefer\". Example: He is or rather was the owner of the shop. / "
+        "That is our number one priority this quarter. / Item prices are listed on the back page. "
+        "Do NOT use quotation marks. " + _COMMON
+    ), "lines"),
 ]}
 
 _NUMBERING = re.compile(r"^\s*(?:\d+[.)]|[-*•])\s+")
 _CURLY = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'"})
 
 
-_NO_QUOTES = frozenset({"plain", "quote_names_negative", "cue_words_negative"})
+_NO_QUOTES = frozenset({"plain", "quote_names_negative", "quote_direct_negative", "cue_words_negative", "cue_words_hard_negative"})
 
 
 def _clean_line(line: str) -> str:
@@ -130,7 +154,7 @@ def _items(v: object) -> list[str] | None:
 
 
 def _parse_object(name: str, obj: dict) -> dict | None:
-    if name in ("list_options", "list_steps"):
+    if name in ("list_options", "list_steps", "list_short_numbered"):
         key = "options" if name == "list_options" else "steps"
         before, after, items = _str(obj.get("before")), _str(obj.get("after"), True), _items(obj.get(key))
         if before is None or after is None or items is None:

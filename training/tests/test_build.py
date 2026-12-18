@@ -136,6 +136,23 @@ def test_quote_direct_backwards():
     assert check(p.input, p.output)
 
 
+def test_v3_hard_negatives_and_short_numbered_lists():
+    neg_q = to_dictated({"skill": "quote_direct_negative", "topic": "t",
+                         "text": "Item prices are listed on the back page."}, random.Random(1))
+    assert neg_q is not None and neg_q.skill == "same" and neg_q.input == neg_q.output
+
+    neg_c = to_dictated({"skill": "cue_words_hard_negative", "topic": "t",
+                         "text": "He is or rather was the owner of the shop."}, random.Random(1))
+    assert neg_c is not None and neg_c.skill == "same" and neg_c.input == neg_c.output
+
+    short_list = to_dictated({"skill": "list_short_numbered", "topic": "t",
+                              "before": "I need to buy", "steps": ["eggs", "milk", "bread"], "after": ""},
+                             random.Random(2))
+    assert short_list is not None and short_list.skill == "lists"
+    assert short_list.output == "I need to buy:\n1. eggs\n2. milk\n3. bread"
+    assert check(short_list.input, short_list.output)
+
+
 def test_list_options_with_after():
     p = to_dictated({"skill": "list_options", "topic": "t", "before": "You can pick:",
                      "options": ["red", "blue"], "after": "Let me know."}, random.Random(2))

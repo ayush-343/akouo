@@ -202,8 +202,8 @@ def _list_steps(row: dict, rng: random.Random) -> Pair | None:
     after = row.get("after", "").strip()
     out = head + "\n" + "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1)) + (f"\n{after}" if after else "")
     n = len(steps)
-    style = rng.choices(("ordinal", "number", "item", "cardinal"), weights=(4, 2, 2, 2), k=1)[0]
-    joiner = ", " if rng.random() < 0.55 else " "
+    style = rng.choices(("ordinal", "number", "item", "cardinal"), weights=(5, 2, 2, 1.5), k=1)[0]
+    joiner = ", " if rng.random() < 0.70 else " "
     parts = []
     for i, s in enumerate(steps):
         cue = _step_cue(i, n, style, rng)
@@ -257,11 +257,14 @@ def _same(row: dict, rng: random.Random) -> Pair | None:
 _BUILDERS = {
     "quote_mention": _quotes,
     "quote_direct": _quotes,
+    "quote_direct_negative": _same,
     "quote_names_negative": _same,
     "cue_words_negative": _same,
+    "cue_words_hard_negative": _same,
     "plain": _plain,
     "list_options": _list_options,
     "list_steps": _list_steps,
+    "list_short_numbered": _list_steps,
     "correction_value": lambda row, rng: _correction(row, rng, VALUE_CUES),
     "correction_phrase": lambda row, rng: _correction(row, rng, PHRASE_CUES),
 }

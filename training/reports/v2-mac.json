@@ -1,0 +1,169 @@
+{
+  "Q8_0": {
+    "e2e_fixtures": {
+      "files": 20,
+      "latency_ms": {
+        "p50": 70.103,
+        "p95": 331.833
+      },
+      "wer": 0.047
+    },
+    "exam": {
+      "by_group": {
+        "corrections": {
+          "baseline": 0,
+          "exact": 0.9704,
+          "gate_skip": 0,
+          "guard_pass": 0.9926,
+          "n": 135,
+          "over_edit": 0,
+          "p50_ms": 279.13,
+          "p95_ms": 936.91,
+          "p95_ms_le60": 936.91,
+          "under_edit": 0.0148
+        },
+        "fillers": {
+          "baseline": 0,
+          "exact": 0.9286,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 14,
+          "over_edit": 0,
+          "p50_ms": 505.03,
+          "p95_ms": 1152.79,
+          "p95_ms_le60": 1152.79,
+          "under_edit": 0
+        },
+        "lists": {
+          "baseline": 0,
+          "exact": 0.7946,
+          "gate_skip": 0,
+          "guard_pass": 0.9911,
+          "n": 112,
+          "over_edit": 0,
+          "p50_ms": 733.41,
+          "p95_ms": 1642.54,
+          "p95_ms_le60": 1642.54,
+          "under_edit": 0.0089
+        },
+        "quotes": {
+          "baseline": 0,
+          "exact": 0.8413,
+          "gate_skip": 0.127,
+          "guard_pass": 0.9841,
+          "n": 63,
+          "over_edit": 0,
+          "p50_ms": 312.13,
+          "p95_ms": 746.53,
+          "p95_ms_le60": 746.53,
+          "under_edit": 0.0159
+        },
+        "same": {
+          "baseline": 1,
+          "exact": 1,
+          "gate_skip": 0.6193,
+          "guard_pass": 1,
+          "n": 176,
+          "over_edit": 0,
+          "p50_ms": 381.26,
+          "p95_ms": 1747.66,
+          "p95_ms_le60": 1747.66,
+          "under_edit": 0
+        }
+      },
+      "overall": {
+        "baseline": 0.352,
+        "exact": 0.924,
+        "gate_skip": 0.234,
+        "guard_pass": 0.994,
+        "n": 500,
+        "over_edit": 0,
+        "p50_ms": 406.31,
+        "p95_ms": 1390.75,
+        "p95_ms_le60": 1390.75,
+        "under_edit": 0.0123
+      }
+    },
+    "handwritten": {
+      "by_group": {
+        "corrections": {
+          "baseline": 0,
+          "exact": 0,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 11,
+          "over_edit": 0,
+          "p50_ms": 219.19,
+          "p95_ms": 1283.34,
+          "p95_ms_le60": 1283.34,
+          "under_edit": 0
+        },
+        "fillers": {
+          "baseline": 0,
+          "exact": 0,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 8,
+          "over_edit": 0,
+          "p50_ms": 127.25,
+          "p95_ms": 1196.16,
+          "p95_ms_le60": 1196.16,
+          "under_edit": 0
+        },
+        "lists": {
+          "baseline": 0,
+          "exact": 0,
+          "gate_skip": 0,
+          "guard_pass": 0.8182,
+          "n": 11,
+          "over_edit": 0,
+          "p50_ms": 346.55,
+          "p95_ms": 2276.49,
+          "p95_ms_le60": 2276.49,
+          "under_edit": 0.2727
+        },
+        "quotes": {
+          "baseline": 0,
+          "exact": 0,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 9,
+          "over_edit": 0,
+          "p50_ms": 258.54,
+          "p95_ms": 1421.11,
+          "p95_ms_le60": 1421.11,
+          "under_edit": 0
+        },
+        "same": {
+          "baseline": 1,
+          "exact": 0.9375,
+          "gate_skip": 0.3438,
+          "guard_pass": 0.9688,
+          "n": 32,
+          "over_edit": 0.0625,
+          "p50_ms": 268.87,
+          "p95_ms": 1572.94,
+          "p95_ms_le60": 967.35,
+          "under_edit": 0
+        }
+      },
+      "overall": {
+        "baseline": 0.4507,
+        "exact": 0.4225,
+        "gate_skip": 0.1549,
+        "guard_pass": 0.9577,
+        "n": 71,
+        "over_edit": 0.0625,
+        "p50_ms": 268.87,
+        "p95_ms": 1573.22,
+        "p95_ms_le60": 1572.94,
+        "under_edit": 0.0769
+      }
+    }
+  },
+  "decision_notes": "v2 Q8_0 beats v1 on real Parakeet asr_test (91.4% exact / 99.8% guard_pass vs 90.6% / 99.4%), exam quotes (84.1% vs 81.0%), and test quotes/lists/fillers (+6.5% / +3.9% / +1.9%), with identical 4.7% E2E fixture WER. However, v2 drops to 95.8% guard_pass and 6.25% over_edit on handwritten_cases.json (vs v1's 98.6% / 3.1%), because v2's trailing-period noise taught the model to capitalize/punctuate lowercase unpunctuated inputs.",
+  "hardware": "Apple M3",
+  "os": "macOS 26.5",
+  "prompt_version": "p1",
+  "version": "v2"
+}

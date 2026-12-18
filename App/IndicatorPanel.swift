@@ -155,7 +155,7 @@ private struct IndicatorView: View {
                 ? min(1.0, glow + 0.06 * breath)
                 : (isProcessing ? 0.28 + 0.14 * breath : 0.25)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 if isRecording && !controller.livePreview.isEmpty {
                     Text(previewSnippet(controller.livePreview))
                         .font(.system(size: 12.5, weight: .medium, design: .rounded))
@@ -173,6 +173,28 @@ private struct IndicatorView: View {
                         )
                         .frame(maxWidth: 380)
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
+                } else if isRecording && !controller.isVoiceEditing,
+                          let style = controller.activeStyle,
+                          style.tone != .natural {
+                    HStack(spacing: 5) {
+                        Text(style.badgeLabel)
+                        if style.aiPolish {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 9, weight: .semibold))
+                        }
+                    }
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.85))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 3.5)
+                    .background(
+                        Capsule()
+                            .fill(Color(red: 0.06, green: 0.07, blue: 0.11).opacity(0.76))
+                            .overlay(
+                                Capsule().strokeBorder(palette[0].opacity(0.45), lineWidth: 0.8)
+                            )
+                    )
+                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
                 }
 
                 ZStack {

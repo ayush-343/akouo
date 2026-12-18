@@ -1,6 +1,6 @@
 cask "akouo" do
-  version "1.1.0"
-  sha256 "de0a725df487c7345f41e10c51669acf176bfd53098f36d91c07635ccee851a6"
+  version "1.2.0"
+  sha256 "44ee68416db9b7b937843057e17821ef3e98c27c569d9ffbbdc01cd76fcbb8b2"
 
   url "https://github.com/ayush-343/akouo/releases/download/v#{version}/Akouo-#{version}.dmg"
   name "Akouo"

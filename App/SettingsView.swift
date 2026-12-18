@@ -17,7 +17,7 @@ struct SettingsView: View {
                 .tabItem { Label("Apps", systemImage: "app.badge") }
         }
         .padding(.top, 8)
-        .frame(width: 480, height: 500)
+        .frame(width: 520, height: 540)
     }
 }
 
@@ -64,6 +64,9 @@ private struct GeneralSettingsTab: View {
                     .foregroundStyle(.secondary)
             }
             Toggle("Smart formatting & filler removal", isOn: $controller.settings.cleanupEnabled)
+            Picker("Formatting model", selection: $controller.settings.cleanupModelTier) {
+                ForEach(CleanupModelTier.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
             smartFormattingRow
             Toggle("Keep audio recordings", isOn: $controller.settings.keepAudio)
             Button("Open recordings folder") {
@@ -105,11 +108,12 @@ private struct GeneralSettingsTab: View {
     private var smartFormattingRow: some View {
         switch controller.cleanupModelState {
         case .notInstalled:
+            let sizeLabel = controller.settings.cleanupModelTier == .pro ? "≈ 1.1 GB" : "≈ 0.6 GB"
             VStack(alignment: .leading, spacing: 4) {
-                Button("Download smart formatting (≈ 0.6 GB)") {
+                Button("Download smart formatting (\(sizeLabel))") {
                     Task { await controller.downloadCleanupModel() }
                 }
-                Text("Adds quotes, lists, self-corrections, and AI voice editing on-device. Basic filler removal works without it.")
+                Text("Adds quotes, lists, self-corrections, app-aware tone polish, and AI voice editing on-device.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -234,8 +238,39 @@ private struct AppsSettingsTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Akouo automatically uses Chat style for Slack/Messages/Discord and Code style for Terminal/VS Code/Xcode. Add per-app overrides below.")
+            Text("Akouo detects both native apps and browser tabs (Gmail, Slack, WhatsApp, GitHub) to adapt your tone and formatting automatically.")
                 .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            GroupBox("Style by App Category") {
+                VStack(spacing: 8) {
+                    ForEach(AppCategory.allCases, id: \.self) { category in
+                        HStack(spacing: 10) {
+                            Text(category.displayName)
+                                .frame(width: 132, alignment: .leading)
+                            Picker("", selection: bindingForStyle(category)) {
+                                ForEach(ToneStyle.allCases, id: \.self) { tone in
+                                    Text(tone.displayName).tag(tone)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 120)
+                            Spacer()
+                            Toggle("AI Polish", isOn: bindingForAIPolish(category))
+                                .toggleStyle(.checkbox)
+                                .font(.caption)
+                                .disabled(category == .code || category == .docs)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Divider()
+
+            Text("Custom Per-App Overrides (optional)")
+                .font(.caption)
+                .fontWeight(.semibold)
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 8) {
@@ -254,21 +289,7 @@ private struct AppsSettingsTab: View {
             }
 
             let overrides = controller.settings.appStyleOverrides.sorted { $0.key < $1.key }
-            if overrides.isEmpty {
-                VStack(spacing: 6) {
-                    Image(systemName: "app.badge")
-                        .font(.system(size: 24))
-                        .foregroundStyle(.secondary)
-                    Text("Using built-in app defaults")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text("Chat: Slack, Messages, Discord, WhatsApp, Telegram, Teams, Signal\nCode: Terminal, iTerm2, Ghostty, Warp, VS Code, Cursor, Xcode, Zed")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
+            if !overrides.isEmpty {
                 List {
                     ForEach(overrides, id: \.key) { id, appStyle in
                         HStack {
@@ -292,8 +313,23 @@ private struct AppsSettingsTab: View {
                 }
                 .listStyle(.inset(alternatesRowBackgrounds: true))
             }
+            Spacer(minLength: 0)
         }
         .padding(16)
+    }
+
+    private func bindingForStyle(_ category: AppCategory) -> Binding<ToneStyle> {
+        Binding(
+            get: { controller.settings.categoryStyles[category] ?? category.defaultToneStyle },
+            set: { controller.settings.categoryStyles[category] = $0 }
+        )
+    }
+
+    private func bindingForAIPolish(_ category: AppCategory) -> Binding<Bool> {
+        Binding(
+            get: { controller.settings.categoryAIPolish[category] ?? false },
+            set: { controller.settings.categoryAIPolish[category] = $0 }
+        )
     }
 
     private func addOverride() {

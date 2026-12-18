@@ -19,6 +19,7 @@ enum CleanupModelState: Equatable {
     @Published private(set) var phase: SessionPhase = .idle
     @Published private(set) var livePreview: String = ""
     @Published private(set) var isVoiceEditing: Bool = false
+    @Published private(set) var activeStyle: ResolvedAppStyle?
     @Published private(set) var permissions = PermissionState(microphone: .notDetermined, accessibility: .notDetermined, tapActive: false)
     @Published private(set) var modelState: ModelState = .loading
     @Published private(set) var cleanupModelState: CleanupModelState = .notInstalled
@@ -97,9 +98,11 @@ enum CleanupModelState: Equatable {
     }
 
     func loadCleanupModelIfInstalled() async {
-        guard let (url, manifest) = cleanupStore.installed() else {
+        let tier = settings.cleanupModelTier
+        guard let (url, manifest) = cleanupStore.installed(tier: tier) else {
             cleanupModelState = .notInstalled
             await cleanerRouter.setQwen(nil)
+            await rewriterRouter.setQwen(nil)
             return
         }
         await loadCleanupModel(url: url, manifest: manifest)
@@ -110,9 +113,10 @@ enum CleanupModelState: Equatable {
         case .downloading, .loading: return
         default: break
         }
+        let tier = settings.cleanupModelTier
         cleanupModelState = .downloading(0)
         do {
-            let (url, manifest) = try await cleanupStore.download { [weak self] fraction in
+            let (url, manifest) = try await cleanupStore.download(tier: tier) { [weak self] fraction in
                 Task { @MainActor [weak self] in
                     if case .downloading = self?.cleanupModelState {
                         self?.cleanupModelState = .downloading(fraction)
@@ -146,10 +150,11 @@ enum CleanupModelState: Equatable {
     }
 
     func removeCleanupModel() async {
+        let tier = settings.cleanupModelTier
         await cleanerRouter.setQwen(nil)
         await rewriterRouter.setQwen(nil)
         do {
-            try cleanupStore.removeInstalled()
+            try cleanupStore.removeInstalled(tier: tier)
             cleanupModelState = .notInstalled
         } catch {
             NSLog("Akouo: failed to remove cleanup model: \(error)")
@@ -262,17 +267,32 @@ enum CleanupModelState: Equatable {
     }
 
     private func phaseChanged(_ new: SessionPhase) {
+        let wasRecording: Bool
+        if case .recording = phase { wasRecording = true } else { wasRecording = false }
         phase = new
-        // Session left recording without a gesture action (limit, failure): resync the gestures.
         switch new {
+        case .recording:
+            if !wasRecording {
+                let ctx = AppContextDetector.current()
+                let resolved = AppContextFormatter.resolve(
+                    context: ctx,
+                    categoryStyles: settings.categoryStyles,
+                    categoryAIPolish: settings.categoryAIPolish,
+                    bundleOverrides: settings.appStyleOverrides
+                )
+                activeStyle = settings.appAwareFormatting ? resolved : nil
+                Task { await cleanerRouter.setActiveContext(ctx) }
+            }
         case .finished(let text):
             history.record(text)
+            activeStyle = nil
             gesture.reset()
             voiceEditGesture.reset()
         case .idle, .failed:
+            activeStyle = nil
             gesture.reset()
             voiceEditGesture.reset()
-        case .recording, .processing:
+        case .processing:
             break
         }
         indicator.update(for: new)
@@ -295,6 +315,9 @@ enum CleanupModelState: Equatable {
             cancelActiveDictation()
             scheduleModelLoad()
         }
+        if settings.cleanupModelTier != old.cleanupModelTier {
+            Task { await loadCleanupModelIfInstalled() }
+        }
         if settings.launchAtLogin != old.launchAtLogin {
             do {
                 if settings.launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -305,7 +328,7 @@ enum CleanupModelState: Equatable {
     // MARK: Windows
 
     func showOnboarding() { show("onboarding", title: "Welcome to Akouo", size: NSSize(width: 440, height: 360), OnboardingView(controller: self)) }
-    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 480, height: 500), SettingsView(controller: self)) }
+    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 520, height: 540), SettingsView(controller: self)) }
     func showAbout() { show("about", title: "About Akouo", size: NSSize(width: 380, height: 390), AboutView()) }
 
     private func show<V: View>(_ id: String, title: String, size: NSSize, _ view: V) {
@@ -332,11 +355,16 @@ enum CleanupModelState: Equatable {
 /// Routes cleanup dynamically: Passthrough when off, QwenCleaner when installed, FillerCleaner otherwise.
 private actor CleanerRouter: Cleaner {
     private var qwen: QwenCleaner?
+    private var capturedContext: ActiveAppContext?
     private let filler = FillerCleaner()
     private let passthrough = PassthroughCleaner()
 
     func setQwen(_ cleaner: QwenCleaner?) {
         self.qwen = cleaner
+    }
+
+    func setActiveContext(_ context: ActiveAppContext?) {
+        self.capturedContext = context
     }
 
     func clean(_ text: String) async -> String {
@@ -349,11 +377,26 @@ private actor CleanerRouter: Cleaner {
         } else {
             cleaned = await filler.clean(text)
         }
-        let withVocabulary = VocabularyReplacer.apply(cleaned, entries: settings.vocabulary)
-        guard settings.appAwareFormatting else { return withVocabulary }
-        let bundleID = await MainActor.run { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
-        let style = AppContextFormatter.style(forBundleID: bundleID, overrides: settings.appStyleOverrides)
-        return AppContextFormatter.format(withVocabulary, style: style)
+        var output = VocabularyReplacer.apply(cleaned, entries: settings.vocabulary)
+        guard settings.appAwareFormatting else { return output }
+
+        let context: ActiveAppContext
+        if let captured = capturedContext {
+            context = captured
+        } else {
+            context = await MainActor.run { AppContextDetector.current() }
+        }
+        let resolved = AppContextFormatter.resolve(
+            context: context,
+            categoryStyles: settings.categoryStyles,
+            categoryAIPolish: settings.categoryAIPolish,
+            bundleOverrides: settings.appStyleOverrides
+        )
+        if resolved.aiPolish, let qwen, let polished = await qwen.polishTone(output, style: resolved.tone) {
+            output = VocabularyReplacer.apply(polished, entries: settings.vocabulary)
+        }
+        let protectedTerms = Set(settings.vocabulary.map { $0.cleanReplacement.lowercased() }.filter { !$0.isEmpty })
+        return AppContextFormatter.format(output, tone: resolved.tone, protectedTerms: protectedTerms)
     }
 }
 

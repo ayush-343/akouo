@@ -52,6 +52,7 @@ public actor QwenCleaner: Cleaner, TextRewriting {
     private let prefixTokens: [llama_token]
     private let suffixTokens: [llama_token]
     private let maxTokensOverride: Int?
+    private let fillerCleaner = FillerCleaner()
     private var prefixWarmed = false
 
     public init(modelURL: URL, manifest: ModelManifest) throws {
@@ -79,6 +80,7 @@ public actor QwenCleaner: Cleaner, TextRewriting {
         ctxParams.n_ctx = UInt32(contextSize)
         ctxParams.n_batch = UInt32(batchSize)
         ctxParams.n_ubatch = UInt32(batchSize)
+        ctxParams.n_seq_max = 2 // seq_id 0 = warmed cleanup prefix, seq_id 1 = voice edit / tone polish
         ctxParams.offload_kqv = true
         ctxParams.op_offload = true
         let threads = Int32(max(1, min(4, ProcessInfo.processInfo.activeProcessorCount)))
@@ -126,10 +128,17 @@ public actor QwenCleaner: Cleaner, TextRewriting {
     }
 
     public func clean(_ text: String) async -> String {
-        guard CleanupGate.needsModel(text) else { return text }
-        guard let formatted = formatSync(text) else { return text }
-        guard Guard.check(input: text, output: formatted) else { return text }
-        return formatted
+        switch CleanupGate.classify(text) {
+        case .skip:
+            return text
+        case .fillersOnly:
+            return await fillerCleaner.clean(text)
+        case .needsModel:
+            guard let formatted = formatSync(text) else { return text }
+            guard !Self.hasRunawayRepetition(input: text, output: formatted) else { return text }
+            guard Guard.check(input: text, output: formatted) else { return text }
+            return formatted
+        }
     }
 
     public func format(_ text: String) async -> String? {
@@ -141,27 +150,52 @@ public actor QwenCleaner: Cleaner, TextRewriting {
         let trimmedInstruction = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedSelection.isEmpty, !trimmedInstruction.isEmpty else { return nil }
 
-        // Clear KV cache and invalidate the dictation prefix so normal dictation re-warms cleanly afterward.
-        prefixWarmed = false
+        let sys = "Rewrite the given text according to the user's instruction. Output ONLY the rewritten text, with no explanation, markdown fences, or surrounding quotes."
+        return runAuxPrompt(system: sys, user: "Instruction: \(trimmedInstruction)\n\nText:\n\(trimmedSelection)", sourceLength: trimmedSelection)
+    }
+
+    /// Optional AI Tone Polish (opt-in per app category): lightly adapts tone/phrasing for Email or Work Chat
+    /// on KV sequence 1 without evicting the warmed cleanup prefix on sequence 0.
+    public func polishTone(_ text: String, style: ToneStyle) async -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let sys: String
+        switch style {
+        case .formal:
+            sys = "Polish this dictated message into a clear, polite, professional email. Keep the exact meaning, names, numbers, and facts. Use clean paragraph breaks for greetings and sign-offs if present. Output ONLY the polished message."
+        case .casual:
+            sys = "Polish this dictated message so it reads naturally and concisely for a team chat (like Slack). Keep the exact meaning, names, numbers, and facts. Output ONLY the polished message."
+        case .veryCasual:
+            sys = "Polish this dictated message into a short, relaxed personal text message. Keep the exact meaning and facts. Output ONLY the message."
+        case .code, .natural:
+            return trimmed
+        }
+        guard let out = runAuxPrompt(system: sys, user: trimmed, sourceLength: trimmed) else { return nil }
+        // Sanity check: reject empty or wildly expanded outputs (>2x input length).
+        guard !out.isEmpty, out.count <= max(80, trimmed.count * 2) else { return nil }
+        return out
+    }
+
+    /// Runs an auxiliary prompt on `seq_id = 1`, keeping `seq_id = 0` (warmed cleanup prefix) intact.
+    private func runAuxPrompt(system: String, user: String, sourceLength: String) -> String? {
         if let mem = llama_get_memory(state.ctx) {
-            _ = llama_memory_seq_rm(mem, 0, -1, -1)
+            _ = llama_memory_seq_rm(mem, 1, -1, -1)
         }
 
-        let sys = "Rewrite the given text according to the user's instruction. Output ONLY the rewritten text, with no explanation, markdown fences, or surrounding quotes."
-        let promptText = "<|im_start|>system\n\(sys)<|im_end|>\n<|im_start|>user\nInstruction: \(trimmedInstruction)\n\nText:\n\(trimmedSelection)<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+        let promptText = "<|im_start|>system\n\(system)<|im_end|>\n<|im_start|>user\n\(user)<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
         let promptTokens = Self.tokenize(promptText, vocab: state.vocab, parseSpecial: true)
         guard promptTokens.count < Int(nCtx) - 16 else { return nil }
 
-        let selectionTokens = Self.tokenize(trimmedSelection, vocab: state.vocab, parseSpecial: false)
-        let maxNew = max(16, min(Int(Double(selectionTokens.count) * 1.8) + 64, Int(nCtx) - promptTokens.count))
+        let srcTokens = Self.tokenize(sourceLength, vocab: state.vocab, parseSpecial: false)
+        let maxNew = max(16, min(Int(Double(srcTokens.count) * 1.6) + 48, Int(nCtx) - promptTokens.count))
 
-        guard decodeChunked(promptTokens, startPos: 0, requestLastLogits: true) else {
+        guard decodeChunked(promptTokens, startPos: 0, seqId: 1, requestLastLogits: true) else {
             return nil
         }
 
         var pos = Int32(promptTokens.count)
         var outputBytes: [UInt8] = []
-        outputBytes.reserveCapacity(trimmedSelection.utf8.count + 64)
+        outputBytes.reserveCapacity(sourceLength.utf8.count + 64)
         var stopped = false
 
         for _ in 0..<maxNew {
@@ -173,7 +207,7 @@ public actor QwenCleaner: Cleaner, TextRewriting {
             appendPiece(token, to: &outputBytes)
 
             llama_batch_ext_clear(state.batch)
-            let idx = llama_batch_ext_add_token(state.batch, 0, token)
+            let idx = llama_batch_ext_add_token(state.batch, 1, token)
             guard idx >= 0 else { return nil }
             var p = llama_pos(pos)
             llama_batch_ext_set_pos(state.batch, idx, &p)
@@ -186,6 +220,22 @@ public actor QwenCleaner: Cleaner, TextRewriting {
         guard stopped else { return nil }
         let out = String(decoding: outputBytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return out.isEmpty ? nil : out
+    }
+
+    /// Rejects runaway repetition loops (e.g. a formatted list followed by a duplicated copy of the input).
+    internal static func hasRunawayRepetition(input: String, output: String) -> Bool {
+        let inWords = Guard.words(input).count
+        let outWords = Guard.words(output).count
+        if inWords >= 4 && outWords > Int(Double(inWords) * 1.35) + 4 {
+            return true
+        }
+        let lines = output.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+            .filter { $0.count >= 12 }
+        if lines.count >= 2 && Set(lines).count < lines.count {
+            return true
+        }
+        return false
     }
 
     private func ensurePrefixDecoded() -> Bool {
@@ -211,10 +261,10 @@ public actor QwenCleaner: Cleaner, TextRewriting {
         let promptLen = prefixTokens.count + tailTokens.count
         guard promptLen < Int(nCtx) else { return nil }
 
-        let defaultMaxNew = Int(Double(userTokens.count) * 1.5) + 16
+        let defaultMaxNew = Int(Double(userTokens.count) * 1.25) + 14
         let maxNew = max(1, min(maxTokensOverride ?? defaultMaxNew, Int(nCtx) - promptLen))
 
-        guard decodeChunked(tailTokens, startPos: Int32(prefixTokens.count), requestLastLogits: true) else {
+        guard decodeChunked(tailTokens, startPos: Int32(prefixTokens.count), seqId: 0, requestLastLogits: true) else {
             return nil
         }
 
@@ -246,7 +296,7 @@ public actor QwenCleaner: Cleaner, TextRewriting {
         return String(decoding: outputBytes, as: UTF8.self)
     }
 
-    private func decodeChunked(_ tokens: [llama_token], startPos: Int32, requestLastLogits: Bool) -> Bool {
+    private func decodeChunked(_ tokens: [llama_token], startPos: Int32, seqId: llama_seq_id = 0, requestLastLogits: Bool) -> Bool {
         if tokens.isEmpty { return true }
         var offset = 0
         var pos = startPos
@@ -256,7 +306,7 @@ public actor QwenCleaner: Cleaner, TextRewriting {
             llama_batch_ext_clear(state.batch)
             var lastIdx: Int32 = -1
             for i in offset..<end {
-                let idx = llama_batch_ext_add_token(state.batch, 0, tokens[i])
+                let idx = llama_batch_ext_add_token(state.batch, seqId, tokens[i])
                 guard idx >= 0 else { return false }
                 var p = llama_pos(pos)
                 llama_batch_ext_set_pos(state.batch, idx, &p)

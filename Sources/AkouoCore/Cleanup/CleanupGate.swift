@@ -1,7 +1,15 @@
 import Foundation
 
-/// Cheap pre-filter that skips invoking the LLM when the dictated text has no
-/// filler, correction cue, list cue, or quote/mention cue.
+public enum CleanupDecision: Equatable, Sendable {
+    /// No formatting, correction, list, quote, or filler cues -> skip completely (0 ms).
+    case skip
+    /// Only filler words present (no correction, list, or quote cues) -> deterministic FillerCleaner (~0.1 ms, 0% over-edit).
+    case fillersOnly
+    /// Structural formatting, quote, list, or self-correction cues present -> run local LLM.
+    case needsModel
+}
+
+/// Cheap pre-filter that classifies dictated text into skip, deterministic filler-only, or LLM cleanup.
 public enum CleanupGate {
     private static let correctionCueTokens: [[String]] = Guard.correctionCues
         .map { $0.split(separator: " ").map(String.init) }
@@ -40,44 +48,44 @@ public enum CleanupGate {
     )
 
     public static func needsModel(_ text: String) -> Bool {
+        classify(text) != .skip
+    }
+
+    public static func classify(_ text: String) -> CleanupDecision {
         let tokens = Guard.words(text)
-        if tokens.isEmpty { return false }
+        if tokens.isEmpty { return .skip }
 
-        // 1. Any filler word.
-        if tokens.contains(where: { Guard.fillers.contains($0) }) {
-            return true
-        }
-
-        // 2. Any correction cue phrase.
+        // 1. Structural cues that require the LLM (corrections, lists, quotes).
         if containsAnyPhrase(tokens, phrases: correctionCueTokens) {
-            return true
+            return .needsModel
         }
-
-        // 3. List cues: explicit markers, two+ distinct ordinal/number cues, or 3+ comma-separated items.
         if tokens.contains(where: { singleListCues.contains($0) }) {
-            return true
+            return .needsModel
         }
         if containsAnyPhrase(tokens, phrases: phraseListCues) {
-            return true
+            return .needsModel
         }
         let matchedListCues = Set(tokens.filter { multiListCues.contains($0) })
         if matchedListCues.count >= 2 {
-            return true
+            return .needsModel
         }
         let ns = text as NSString
         if commaListRegex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) != nil {
-            return true
+            return .needsModel
         }
-
-        // 4. Quote / mention cues.
         if tokens.contains(where: { singleMentionCues.contains($0) }) {
-            return true
+            return .needsModel
         }
         if containsAnyPhrase(tokens, phrases: phraseMentionCues) {
-            return true
+            return .needsModel
         }
 
-        return false
+        // 2. Pure filler words with no structural cues -> fast deterministic path.
+        if tokens.contains(where: { Guard.fillers.contains($0) }) {
+            return .fillersOnly
+        }
+
+        return .skip
     }
 
     private static func containsAnyPhrase(_ tokens: [String], phrases: [[String]]) -> Bool {

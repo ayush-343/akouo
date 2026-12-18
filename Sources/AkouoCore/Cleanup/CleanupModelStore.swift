@@ -27,8 +27,8 @@ public final class CleanupModelStore: Sendable {
         "akouo-cleanup-\(manifest.version)-\(manifest.quant).gguf"
     }
 
-    public func installed() -> (URL, ModelManifest)? {
-        let manifestURL = directory.appendingPathComponent("manifest.json")
+    public func installed(tier: CleanupModelTier = .fast) -> (URL, ModelManifest)? {
+        let manifestURL = directory.appendingPathComponent(tier.manifestFilename)
         guard let manifest = try? ModelManifest.load(from: manifestURL) else {
             return nil
         }
@@ -45,12 +45,13 @@ public final class CleanupModelStore: Sendable {
     }
 
     public func download(
+        tier: CleanupModelTier = .fast,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> (URL, ModelManifest) {
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        let manifestRemote = remoteBase.appendingPathComponent("manifest.json")
+        let manifestRemote = remoteBase.appendingPathComponent(tier.manifestFilename)
         let (manifestData, manifestResp) = try await URLSession.shared.data(from: manifestRemote)
         if let http = manifestResp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw CleanupModelStoreError.httpError(http.statusCode, manifestRemote)
@@ -68,10 +69,10 @@ public final class CleanupModelStore: Sendable {
         try manifest.validate(modelFile: tmpDownload)
 
         let finalModelURL = directory.appendingPathComponent(filename)
-        let finalManifestURL = directory.appendingPathComponent("manifest.json")
+        let finalManifestURL = directory.appendingPathComponent(tier.manifestFilename)
 
         let stagedModelURL = directory.appendingPathComponent(".\(filename).tmp-\(UUID().uuidString)")
-        let stagedManifestURL = directory.appendingPathComponent(".manifest.json.tmp-\(UUID().uuidString)")
+        let stagedManifestURL = directory.appendingPathComponent(".\(tier.manifestFilename).tmp-\(UUID().uuidString)")
         defer {
             try? fm.removeItem(at: stagedModelURL)
             try? fm.removeItem(at: stagedManifestURL)
@@ -97,9 +98,9 @@ public final class CleanupModelStore: Sendable {
     }
 
     /// Removes the installed cleanup model and manifest from disk so users can reclaim space or re-download.
-    public func removeInstalled() throws {
+    public func removeInstalled(tier: CleanupModelTier = .fast) throws {
         let fm = FileManager.default
-        let manifestURL = directory.appendingPathComponent("manifest.json")
+        let manifestURL = directory.appendingPathComponent(tier.manifestFilename)
         if let manifest = try? ModelManifest.load(from: manifestURL) {
             let modelURL = directory.appendingPathComponent(Self.modelFilename(for: manifest))
             if fm.fileExists(atPath: modelURL.path) {
