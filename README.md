@@ -50,8 +50,8 @@ Every model in Akouo is open-weight and runs locally on Apple Silicon:
 | Component | Model | License | Size | Format / Runtime | Source |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Speech-to-Text (English / Multilingual)** | NVIDIA Parakeet TDT 0.6B v2 / v3 | CC-BY-4.0 | ~600 MB | CoreML / FluidAudio | Selectable in Settings |
-| **Smart Cleanup (Shipped)** | `akouo-cleanup-v1-Q8_0` (Qwen3-0.6B LoRA) | Apache-2.0 | 610 MB | GGUF (`Q8_0`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) |
-| **Smart Cleanup (Compact)** | `akouo-cleanup-v1-Q4_K_M` (Qwen3-0.6B LoRA) | Apache-2.0 | 378 MB | GGUF (`Q4_K_M`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) |
+| **Smart Cleanup — Pro (Recommended)** | `akouo-cleanup-v3-Q4_K_M` (Qwen3-1.7B LoRA via Unsloth) | Apache-2.0 | 1.0 GB | GGUF (`Q4_K_M`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) (`manifest-pro.json`) |
+| **Smart Cleanup — Fast (Lightweight)** | `akouo-cleanup-v1-Q8_0` (Qwen3-0.6B LoRA) | Apache-2.0 | 610 MB | GGUF (`Q8_0`) / llama.cpp | [Hugging Face](https://huggingface.co/JustCoding343/akouo-cleanup) (`manifest.json`) |
 
 The entire training recipe — synthetic pair generation, Kokoro TTS → Parakeet ASR noise pairs, LoRA fine-tuning, GGUF quantization, and the frozen 500-case evaluation exam (`shared/exam.jsonl`) — is open source in [`training/`](training/).
 
@@ -94,13 +94,13 @@ xychart-beta
     bar [55.5, 54.6, 54.0, 58.2, 162.4, 185.0]
 ```
 
-| Configuration | Model Size | E2E p50 | E2E p95 | Fixture WER | Exam Guard Pass | Handwritten Guard Pass |
+| Configuration | Model Size | E2E p50 | E2E p95 | Fixture WER | Exam Semantic Exact | Handwritten Exact / Guard / Over-Edit |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Filler-only baseline** | — | 55.5 ms | 58.2 ms | 4.3% | — | — |
-| **`akouo-cleanup-v1-Q4_K_M`** | 378 MB | 54.6 ms | 162.4 ms | 4.7% | 99.4% | 94.4% |
-| **`akouo-cleanup-v1-Q8_0` (shipped)** | 610 MB | **54.0 ms** | **185.0 ms** | **4.7%** | **99.4%** | **98.6%** |
+| **`akouo-cleanup-v1-Q8_0` (Fast 0.6B)** | 610 MB | 54.0 ms | 185.0 ms | 4.7% | 92.4% | 54.9% / 98.6% / 3.1% |
+| **`akouo-cleanup-v3-Q4_K_M` (Pro 1.7B)** | 1.0 GB | **54.1 ms** | 336.6 ms | **4.7%** | **96.4%** | **74.7% (93.0% sem) / 98.6% / 0.0%** |
 
-> Why `Q8_0` is the shipped default: `Q8_0` clears the `>= 98%` guard-pass ship gate on both the frozen exam (`99.4%`) and the out-of-distribution handwritten stress set (`98.6%`), while keeping end-to-end p50 at **54 ms** (p95 **185 ms**).
+> **`v3 Pro` (`Qwen3-1.7B`, trained with Unsloth + `packing=True`)** achieves **0.0% over-edit** on both the frozen exam (`0/176`) and the out-of-distribution handwritten stress set (`0/32`), **93.0% semantic exact** on handwritten (`100%` same, `100%` fillers, `100%` corrections, `90.9%` lists), **95.5% semantic exact / 99.6% guard** on real Parakeet `asr_test`, and keeps end-to-end p50 latency at **54.1 ms** on Apple M3.
 
 ---
 

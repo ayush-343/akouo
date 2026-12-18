@@ -1,0 +1,214 @@
+{
+  "Q4_K_M": {
+    "handwritten": {
+      "overall": {
+        "n": 71,
+        "exact": 0.7746478873239436,
+        "semantic_exact": 0.9295774647887324,
+        "baseline": 0.4507042253521127,
+        "guard_pass": 1.0,
+        "over_edit": 0.0,
+        "under_edit": 0.02564102564102564,
+        "p50_ms": 459.9357580000287,
+        "p95_ms": 2288.6518570001044
+      },
+      "by_group": {
+        "same": {
+          "n": 32,
+          "exact": 1.0,
+          "semantic_exact": 1.0,
+          "baseline": 1.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.0,
+          "p50_ms": 465.69184400004815,
+          "p95_ms": 3695.7626649998474
+        },
+        "lists": {
+          "n": 11,
+          "exact": 0.0,
+          "semantic_exact": 0.9090909090909091,
+          "baseline": 0.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.09090909090909091,
+          "p50_ms": 722.5685560001693,
+          "p95_ms": 900.2809379999235
+        },
+        "quotes": {
+          "n": 9,
+          "exact": 0.5555555555555556,
+          "semantic_exact": 0.5555555555555556,
+          "baseline": 0.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.0,
+          "p50_ms": 479.36627700005374,
+          "p95_ms": 3094.098554000084
+        },
+        "corrections": {
+          "n": 11,
+          "exact": 0.9090909090909091,
+          "semantic_exact": 1.0,
+          "baseline": 0.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.0,
+          "p50_ms": 292.96135999993567,
+          "p95_ms": 366.37352299999293
+        },
+        "fillers": {
+          "n": 8,
+          "exact": 1.0,
+          "semantic_exact": 1.0,
+          "baseline": 0.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.0,
+          "p50_ms": 333.6618659998294,
+          "p95_ms": 433.64740800006985
+        }
+      }
+    },
+    "exam": {
+      "overall": {
+        "n": 500,
+        "exact": 0.916,
+        "semantic_exact": 0.964,
+        "baseline": 0.352,
+        "guard_pass": 0.994,
+        "over_edit": 0.0,
+        "under_edit": 0.012345679012345678,
+        "p50_ms": 723.6850849999428,
+        "p95_ms": 2573.6195660001613
+      },
+      "by_group": {
+        "lists": {
+          "n": 112,
+          "exact": 0.7857142857142857,
+          "semantic_exact": 0.9464285714285714,
+          "baseline": 0.0,
+          "guard_pass": 0.9821428571428571,
+          "over_edit": 0.0,
+          "under_edit": 0.017857142857142856,
+          "p50_ms": 1314.6624480000355,
+          "p95_ms": 2668.8154260000374
+        },
+        "same": {
+          "n": 176,
+          "exact": 1.0,
+          "semantic_exact": 1.0,
+          "baseline": 1.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.0,
+          "p50_ms": 710.8518840000215,
+          "p95_ms": 2530.9323360002054
+        },
+        "corrections": {
+          "n": 135,
+          "exact": 0.9555555555555556,
+          "semantic_exact": 0.9555555555555556,
+          "baseline": 0.0,
+          "guard_pass": 0.9925925925925926,
+          "over_edit": 0.0,
+          "under_edit": 0.014814814814814815,
+          "p50_ms": 626.0312189999695,
+          "p95_ms": 2960.3243359997577
+        },
+        "quotes": {
+          "n": 63,
+          "exact": 0.8412698412698413,
+          "semantic_exact": 0.9365079365079365,
+          "baseline": 0.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.0,
+          "p50_ms": 633.4699149997505,
+          "p95_ms": 2046.5723970000909
+        },
+        "fillers": {
+          "n": 14,
+          "exact": 0.8571428571428571,
+          "semantic_exact": 0.8571428571428571,
+          "baseline": 0.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.0,
+          "p50_ms": 782.2104269998817,
+          "p95_ms": 1120.7717679999405
+        }
+      }
+    },
+    "asr_test": {
+      "overall": {
+        "n": 490,
+        "exact": 0.9040816326530612,
+        "semantic_exact": 0.9551020408163265,
+        "baseline": 0.6122448979591837,
+        "guard_pass": 0.9959183673469387,
+        "over_edit": 0.0033333333333333335,
+        "under_edit": 0.021052631578947368,
+        "p50_ms": 710.1254529998187,
+        "p95_ms": 2348.9502280003762
+      },
+      "by_group": {
+        "lists tts": {
+          "n": 50,
+          "exact": 0.56,
+          "semantic_exact": 0.84,
+          "baseline": 0.0,
+          "guard_pass": 0.98,
+          "over_edit": 0.0,
+          "under_edit": 0.02,
+          "p50_ms": 1277.29741200028,
+          "p95_ms": 2234.237488999952
+        },
+        "same tts": {
+          "n": 300,
+          "exact": 0.9966666666666667,
+          "semantic_exact": 0.9966666666666667,
+          "baseline": 1.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0033333333333333335,
+          "under_edit": 0.0,
+          "p50_ms": 707.7270189997762,
+          "p95_ms": 3327.6268609997715
+        },
+        "corrections tts": {
+          "n": 43,
+          "exact": 0.9302325581395349,
+          "semantic_exact": 0.9534883720930233,
+          "baseline": 0.0,
+          "guard_pass": 0.9767441860465116,
+          "over_edit": 0.0,
+          "under_edit": 0.023255813953488372,
+          "p50_ms": 595.4717519998667,
+          "p95_ms": 2234.9567040000693
+        },
+        "quotes tts": {
+          "n": 56,
+          "exact": 0.7857142857142857,
+          "semantic_exact": 0.9464285714285714,
+          "baseline": 0.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.0,
+          "p50_ms": 619.6652549997452,
+          "p95_ms": 2251.567995000187
+        },
+        "fillers tts": {
+          "n": 41,
+          "exact": 0.7804878048780488,
+          "semantic_exact": 0.8048780487804879,
+          "baseline": 0.0,
+          "guard_pass": 1.0,
+          "over_edit": 0.0,
+          "under_edit": 0.04878048780487805,
+          "p50_ms": 793.0516400001579,
+          "p95_ms": 2177.7268420000837
+        }
+      }
+    }
+  }
+}

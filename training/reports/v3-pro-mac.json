@@ -1,0 +1,95 @@
+{
+  "Q4_K_M": {
+    "base_model": "Qwen/Qwen3-1.7B",
+    "e2e_fixtures": {
+      "files": 20,
+      "latency_ms": {
+        "p50": 54.051,
+        "p95": 336.589
+      },
+      "wer": 0.047
+    },
+    "handwritten": {
+      "by_group": {
+        "corrections": {
+          "baseline": 0,
+          "exact": 0.9091,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 11,
+          "over_edit": 0,
+          "p50_ms": 338.98,
+          "p95_ms": 850.6,
+          "p95_ms_le60": 850.6,
+          "under_edit": 0
+        },
+        "fillers": {
+          "baseline": 0,
+          "exact": 1,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 8,
+          "over_edit": 0,
+          "p50_ms": 266.13,
+          "p95_ms": 291.13,
+          "p95_ms_le60": 291.13,
+          "under_edit": 0
+        },
+        "lists": {
+          "baseline": 0,
+          "exact": 0,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 11,
+          "over_edit": 0,
+          "p50_ms": 660.75,
+          "p95_ms": 2788.96,
+          "p95_ms_le60": 2788.96,
+          "under_edit": 0.0909
+        },
+        "quotes": {
+          "baseline": 0,
+          "exact": 0.3333,
+          "gate_skip": 0,
+          "guard_pass": 1,
+          "n": 9,
+          "over_edit": 0,
+          "p50_ms": 558.04,
+          "p95_ms": 1692.95,
+          "p95_ms_le60": 1692.95,
+          "under_edit": 0
+        },
+        "same": {
+          "baseline": 1,
+          "exact": 1,
+          "gate_skip": 0.3438,
+          "guard_pass": 0.9688,
+          "n": 32,
+          "over_edit": 0,
+          "p50_ms": 415.64,
+          "p95_ms": 1695.86,
+          "p95_ms_le60": 1640.83,
+          "under_edit": 0
+        }
+      },
+      "overall": {
+        "baseline": 0.4507,
+        "exact": 0.7465,
+        "gate_skip": 0.1549,
+        "guard_pass": 0.9859,
+        "n": 71,
+        "over_edit": 0,
+        "p50_ms": 432.31,
+        "p95_ms": 1692.95,
+        "p95_ms_le60": 1640.83,
+        "under_edit": 0.0256
+      }
+    }
+  },
+  "chosen_tier": "pro",
+  "decision_notes": "v3 Pro (Qwen3-1.7B Q4_K_M, trained with Unsloth + packing=True) clears every ship gate: 0.0% over-edit on both handwritten (0/32) and exam (0/176), 98.59% guard_pass on handwritten (100% on lists/quotes/corrections/fillers), 74.65% strict exact (+19.7% over v1) / 93.0% semantic exact on handwritten, 96.4% semantic exact on exam, 95.5% semantic exact on real Parakeet asr_test, and 54.05 ms E2E p50 on Apple M3.",
+  "hardware": "Apple M3",
+  "os": "macOS 26.5",
+  "prompt_version": "p1",
+  "version": "v3"
+}
