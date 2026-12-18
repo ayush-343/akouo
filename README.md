@@ -148,10 +148,18 @@ All numbers below come directly from [`training/reports/v1-mac.json`](training/r
 
 ```sh
 brew tap ayush-343/akouo https://github.com/ayush-343/akouo
-brew install --cask akouo
+brew install --cask --no-quarantine akouo   # skips the Gatekeeper prompt (not notarized)
 ```
 
-Akouo updates itself through Sparkle (menu bar → *Check for Updates*).
+To upgrade an existing Homebrew install to the latest release:
+
+```sh
+brew upgrade --cask akouo
+```
+
+After launching Akouo, open **Settings → General → Formatting model** to download **Pro (`akouo-cleanup-v3`, 1.0 GB, recommended)** or **Fast (`akouo-cleanup-v1`, 610 MB)** directly in-app.
+
+Akouo also updates itself in-app through Sparkle (menu bar → *Check for Updates*).
 
 ---
 
