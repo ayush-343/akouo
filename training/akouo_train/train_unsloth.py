@@ -49,11 +49,11 @@ def train_unsloth(
     seed: int = 1,
 ) -> Path:
     """Runs Unsloth LoRA SFT with packing + response-only masking and exports GGUF + manifest.json."""
+    from unsloth import FastLanguageModel
+    from unsloth.chat_templates import train_on_responses_only
     import torch
     from datasets import Dataset
     from trl import SFTConfig, SFTTrainer
-    from unsloth import FastLanguageModel
-    from unsloth.chat_templates import train_on_responses_only
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
