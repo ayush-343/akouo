@@ -49,3 +49,8 @@ file to redo it). Generation (01) and TTS/ASR (03) also resume row by row inside
    - `exam.jsonl`: `exact >= 93%`, `guard_pass >= 99%`, `over_edit <= 0.5%`
    - `handwritten_cases.json`: `exact >= 75%` (up from `v1`'s `54.9%`), `guard_pass >= 98.5%`
    - Publish the winning GGUF + `manifest.json` to `https://huggingface.co/JustCoding343/akouo-cleanup` via `scripts/publish-cleanup-model.sh`.
+
+## Training backend notes
+
+- **0.6B cleanup models (`v1` / `v2`)**: Use plain `transformers + peft` (`akouo_train/train.py`, micro-batch `8 × grad_accum 8`, ~7 GB VRAM on L4) for exact answer-only loss masking and minimal Colab dependency churn.
+- **Future larger models (`1.7B` / `4B`, e.g., dedicated Voice Edit model)**: Consider [Unsloth](https://github.com/unslothai/unsloth) for ~1.5–2× faster training, ~50% lower VRAM, and built-in GGUF export — verifying `train_on_responses_only` matches Qwen3's `<think>\n\n</think>\n\n` template.
