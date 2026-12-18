@@ -85,10 +85,12 @@ def train_unsloth(
         train_dataset=dataset,
         args=SFTConfig(
             dataset_text_field="text",
+            dataset_num_proc=4,
             max_length=max_seq_length,
             packing=packing,
             per_device_train_batch_size=8,
             gradient_accumulation_steps=4,
+            dataloader_num_workers=2,
             warmup_ratio=0.03,
             num_train_epochs=epochs,
             learning_rate=2e-4,
@@ -96,8 +98,8 @@ def train_unsloth(
             optim="adamw_8bit",
             bf16=torch.cuda.is_bf16_supported(),
             fp16=not torch.cuda.is_bf16_supported(),
-            logging_steps=25,
-            save_steps=250,
+            logging_steps=10,
+            save_strategy="no",  # avoids slow Google Drive FUSE checkpoint stalls during a ~10 min packed run
             output_dir=str(out_dir / "checkpoints"),
             seed=seed,
             report_to=[],
@@ -112,21 +114,28 @@ def train_unsloth(
     verify_response_masking(trainer.train_dataset[0], tokenizer)
     trainer.train()
 
+    import shutil
+    local_export = Path("/content/tmp_gguf_export") if Path("/content").exists() else (out_dir / "_tmp_gguf")
+    if local_export.exists():
+        shutil.rmtree(local_export)
+    local_export.mkdir(parents=True, exist_ok=True)
+
     gguf_root = out_dir / "gguf"
     gguf_root.mkdir(parents=True, exist_ok=True)
 
     for q in quant_methods:
         q_upper = q.upper()
-        q_dir = gguf_root / q_upper
-        q_dir.mkdir(parents=True, exist_ok=True)
-        model.save_pretrained_gguf(str(q_dir), tokenizer, quantization_method=q)
-        # Rename exported GGUF to Akouo's canonical naming convention and write manifest.json
-        exported = sorted(q_dir.glob("*.gguf"))
+        local_q = local_export / q_upper
+        local_q.mkdir(parents=True, exist_ok=True)
+        # Export on fast local NVMe SSD first, then copy finished file to Drive FUSE.
+        model.save_pretrained_gguf(str(local_q), tokenizer, quantization_method=q)
+        exported = sorted(local_q.glob("*.gguf"))
         if exported:
+            q_dir = gguf_root / q_upper
+            q_dir.mkdir(parents=True, exist_ok=True)
             canonical = q_dir / f"akouo-cleanup-{version}-{q_upper}.gguf"
-            if exported[0] != canonical:
-                exported[0].rename(canonical)
-            sha = hashlib.sha256(canonical.read_bytes()).hexdigest()
+            shutil.copy2(exported[0], canonical)
+            sha = hashlib.sha256(exported[0].read_bytes()).hexdigest()
             manifest = {
                 "version": version,
                 "prompt_version": PROMPT_VERSION,
@@ -136,4 +145,5 @@ def train_unsloth(
             }
             (q_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
+    shutil.rmtree(local_export, ignore_errors=True)
     return gguf_root
