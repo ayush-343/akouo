@@ -114,6 +114,10 @@ def train_unsloth(
     verify_response_masking(trainer.train_dataset[0], tokenizer)
     trainer.train()
 
+    # 1. Always save merged 16-bit HF weights to Drive first so trained weights are never lost.
+    merged_dir = out_dir / "merged"
+    model.save_pretrained_merged(str(merged_dir), tokenizer, save_method="merged_16bit")
+
     import shutil
     local_export = Path("/content/tmp_gguf_export") if Path("/content").exists() else (out_dir / "_tmp_gguf")
     if local_export.exists():
@@ -127,23 +131,35 @@ def train_unsloth(
         q_upper = q.upper()
         local_q = local_export / q_upper
         local_q.mkdir(parents=True, exist_ok=True)
+        before_cwd = set(Path.cwd().glob("*.gguf"))
         # Export on fast local NVMe SSD first, then copy finished file to Drive FUSE.
         model.save_pretrained_gguf(str(local_q), tokenizer, quantization_method=q)
-        exported = sorted(local_q.glob("*.gguf"))
-        if exported:
-            q_dir = gguf_root / q_upper
-            q_dir.mkdir(parents=True, exist_ok=True)
-            canonical = q_dir / f"akouo-cleanup-{version}-{q_upper}.gguf"
-            shutil.copy2(exported[0], canonical)
-            sha = hashlib.sha256(exported[0].read_bytes()).hexdigest()
-            manifest = {
-                "version": version,
-                "prompt_version": PROMPT_VERSION,
-                "sha256": sha,
-                "quant": q_upper,
-                "base_model": base,
-            }
-            (q_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+        # Unsloth writes GGUF into `<save_dir>`, `<save_dir>_gguf/`, or CWD depending on version.
+        candidates = (
+            list(local_q.rglob("*.gguf"))
+            + (list(Path(f"{local_q}_gguf").rglob("*.gguf")) if Path(f"{local_q}_gguf").exists() else [])
+            + list(set(Path.cwd().glob("*.gguf")) - before_cwd)
+        )
+        # Prefer quantized GGUF over intermediate f16 GGUF if multiple exist.
+        quant_matches = [p for p in candidates if q.lower() in p.name.lower()]
+        exported = sorted(quant_matches or candidates, key=lambda p: p.stat().st_mtime, reverse=True)
+        if not exported:
+            raise RuntimeError(f"Unsloth GGUF export produced no .gguf file for {q_upper} (checked {local_q}, {local_q}_gguf, and CWD)")
+
+        q_dir = gguf_root / q_upper
+        q_dir.mkdir(parents=True, exist_ok=True)
+        canonical = q_dir / f"akouo-cleanup-{version}-{q_upper}.gguf"
+        shutil.copy2(exported[0], canonical)
+        sha = hashlib.sha256(exported[0].read_bytes()).hexdigest()
+        manifest = {
+            "version": version,
+            "prompt_version": PROMPT_VERSION,
+            "sha256": sha,
+            "quant": q_upper,
+            "base_model": base,
+        }
+        (q_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
     shutil.rmtree(local_export, ignore_errors=True)
     return gguf_root
