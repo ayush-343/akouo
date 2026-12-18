@@ -17,7 +17,7 @@ No account. No subscription. No cloud. No analytics.
 - **Fast On-Device Speech Recognition (English & Multilingual)**: Choose between **NVIDIA Parakeet TDT 0.6B v2** (English, fastest) and **Parakeet TDT 0.6B v3** (25 European languages) running natively on Apple Silicon via [FluidAudio](https://github.com/FluidInference/FluidAudio).
 - **Live Streaming Preview**: Watch your words appear in real time above the loudness-reactive gradient indicator as you speak.
 - **Voice Edit / Command Mode**: Highlight text in any app, hold **Right Option** (configurable in Settings), speak a command (*"make this shorter"*, *"turn into bullet points"*, *"fix grammar"*), and release — rewritten locally on-device without touching the cloud.
-- **App-Aware Formatting**: Automatically adapts punctuation for chat apps (Slack, Messages, Discord) and developer tools (Terminal, VS Code, Xcode) while preserving full prose in Mail and Docs, with per-app overrides in **Settings → Apps**.
+- **Browser-Aware App Tone & Formatting**: Detects both native macOS apps and active browser tabs (Gmail, Outlook, Slack Web, WhatsApp Web, Discord Web, GitHub, Google Docs) to adapt tone across 5 categories (**Email**, **Work Messaging**, **Personal Messaging**, **Code & Terminal**, **Docs & General**) with 5 styles (`Formal`, `Natural`, `Casual`, `Very Casual`, `Code`), opt-in **AI Polish**, and a live style badge on the floating indicator.
 - **Optional Smart Formatting (Open Weights)**: Fine-tuned **Qwen3-0.6B** (`akouo-cleanup-v1`, Apache-2.0) running locally via [llama.cpp](https://github.com/ggml-org/llama.cpp) removes filler words, fixes mid-sentence self-corrections, formats spoken lists, and adds quotes — protected by a deterministic **Guard** that prevents hallucinations and over-editing (`0.0%` over-edit on the frozen 500-case exam).
 - **Smooth Loudness-Reactive Voice UI**: Floating borderless glass indicator with a fluid rotating gradient aura and waveform that smoothly expands and contracts with your voice loudness — plus a distinct emerald lock cue in double-tap **hands-free** mode.
 - **Personal Dictionary & Recent History**: Add custom names, acronyms, and spoken-to-written replacements in Settings, and 1-click copy recent dictations from the menu bar (kept strictly in RAM, never written to disk).
@@ -29,13 +29,16 @@ No account. No subscription. No cloud. No analytics.
 
 ```mermaid
 flowchart LR
-    A["🎙️ Hold Fn & Speak"] --> B["Parakeet TDT 0.6B v2<br/>(On-Device ASR)"]
-    B --> C{"Cleanup Gate"}
-    C -- "Clean text<br/>(skip LLM)" --> F["📋 Paste at Cursor"]
-    C -- "Needs cleanup" --> D["akouo-cleanup-v1<br/>(Qwen3-0.6B GGUF via llama.cpp)"]
-    D --> E{"Safety Guard<br/>(99.4% pass)"}
-    E -- "Pass" --> F
-    E -- "Fallback" --> F
+    A["🎙️ Hold Fn & Speak"] --> CTX["App Context<br/>(App + Browser Tab)"]
+    A --> B["Parakeet TDT v2 / v3<br/>(On-Device ASR)"]
+    B --> C{"3-Way Cleanup Gate"}
+    C -- "Clean text" --> G["Vocabulary → App Tone → Paste"]
+    C -- "Fillers only (~0.1 ms)" --> F0["Deterministic FillerCleaner"] --> G
+    C -- "Lists / Quotes / Corrections" --> D["Local Qwen3 GGUF<br/>(llama.cpp Metal, Dual KV Cache)"]
+    D --> E{"Safety Guard +<br/>Repeat Check"}
+    E -- "Pass" --> G
+    E -- "Fallback" --> F0
+    CTX --> G
 ```
 
 ---
