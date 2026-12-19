@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/akouo-icon.png" alt="Akouo" width="128" height="128" />
+</p>
+
 # Akouo
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

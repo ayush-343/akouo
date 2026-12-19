@@ -33,7 +33,7 @@ targets:
         LSUIElement: true
         SUFeedURL: "https://github.com/ayush-343/akouo/releases/latest/download/appcast.xml"
         # PLACEHOLDER: run scripts/setup-sparkle-keys.sh and paste the printed public key here.
-        SUPublicEDKey: "REPLACE_WITH_SPARKLE_PUBLIC_KEY"
+        SUPublicEDKey: "NVlFJizoI1QPOFSi30OXLlyR6SX73cy9IVDPRMGsVUI="
         NSMicrophoneUsageDescription: "Akouo listens only while you hold the dictation key."
     entitlements:
       path: App/Akouo.entitlements
@@ -45,6 +45,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.akouo.app
         PRODUCT_NAME: Akouo
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "Akouo Self-Signed"
