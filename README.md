@@ -195,14 +195,14 @@ No account, no analytics, no telemetry. Audio is processed on-device and discard
 
 ## Roadmap & Upcoming Features
 
-Akouo is actively developed in the open. Here is what is planned next — contributions and feedback via [GitHub Issues](https://github.com/ayush-343/akouo/issues) are very welcome:
+Akouo is actively developed in the open. Here are the major capabilities planned next — contributions, design discussions, and PRs via [GitHub Issues](https://github.com/ayush-343/akouo/issues) are very welcome:
 
-- [ ] **Custom Voice Commands & Macros**: User-defined spoken triggers for snippets, templates, and multi-step text transforms.
-- [ ] **Per-App Custom Prompts & Tone Profiles**: Fine-grained overrides for specific apps, websites, and coding editors.
-- [ ] **Expanded Language & Model Support**: Additional ASR backends (e.g., Whisper / MLX) and multilingual fine-tuned cleanup models.
-- [ ] **Optional Local History & Search**: Encrypted, opt-in local dictation history with quick search and re-paste.
-- [ ] **Broader Device Support**: Investigate Intel Mac fallback paths and an iOS / iPadOS companion experience.
-- [ ] **Notarized Releases**: Apple Developer notarization for frictionless Gatekeeper-free installation.
+- [ ] **Context-Aware Cleanup (`v4` Model)**: Pass surrounding cursor text (via macOS Accessibility API) into the local cleanup model so capitalization, punctuation, and mid-sentence continuations match what you are already typing.
+- [ ] **Pluggable ASR Backends (Whisper / MLX)**: Add an optional Whisper (`whisper.cpp` or `mlx-audio`) backend alongside Parakeet TDT v2/v3 to unlock **90+ languages** (including Hindi, Japanese, Korean, Mandarin, and other languages beyond Parakeet v3).
+- [ ] **Audio File & Meeting Transcription (Batch + System Audio)**: Drag-and-drop audio/video file transcription and optional local meeting capture (via `ScreenCaptureKit` audio) with speaker diarization — bridging live dictation and local file transcription.
+- [ ] **Local OpenAI-Compatible / Ollama / LM Studio Hook**: Let power users optionally route Voice Edit and AI Polish to any local model server they already run (Ollama, LM Studio, MLX server) while keeping 100% zero-cloud privacy.
+- [ ] **iOS / iPadOS Companion Keyboard**: On-device dictation keyboard synced with your personal dictionary via iCloud or local export.
+- [ ] **Intel Mac & Cross-Platform Exploration** *(Help Wanted)*: Evaluate CPU/GPU fallback paths for Intel Macs and explore a shared core for Linux and Windows.
 
 ---
 
