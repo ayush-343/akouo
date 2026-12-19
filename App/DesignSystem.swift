@@ -57,29 +57,11 @@ struct AkouoAppGlyph: View {
     var size: CGFloat = 28
 
     var body: some View {
-        if let appIcon = NSApp?.applicationIconImage {
-            Image(nsImage: appIcon)
-                .resizable()
-                .interpolation(.high)
-                .antialiased(true)
-                .frame(width: size, height: size)
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.accentColor, Color.accentColor.opacity(0.78)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                Image(systemName: "waveform")
-                    .font(.system(size: size * 0.5, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
+        Image("AkouoLogo")
+            .resizable()
+            .interpolation(.high)
+            .antialiased(true)
             .frame(width: size, height: size)
-            .shadow(color: Color.accentColor.opacity(0.22), radius: 4, x: 0, y: 2)
-        }
     }
 }
 
