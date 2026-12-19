@@ -8,6 +8,16 @@
       <sparkle:version>79</sparkle:version>
       <sparkle:shortVersionString>1.3.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <h3>What's Fixed in 1.3.1</h3>
+        <ul>
+          <li><strong>Indicator UI stability:</strong> Fixed an issue where multiple indicator popups could stack on top of each other during rapid dictation state changes.</li>
+          <li><strong>Steady positioning:</strong> Locked the floating indicator pill height so it no longer jumps up and down between recording, processing, and error states.</li>
+          <li><strong>Smoother animations:</strong> Removed expensive per-frame offscreen blur passes for noticeably smoother, jitter-free rendering.</li>
+          <li><strong>App glyph:</strong> Fixed loading the Akouo logo directly from the asset catalog.</li>
+          <li><strong>First-launch guide:</strong> Added a Gatekeeper first-launch guide to the DMG and README.</li>
+        </ul>
+      ]]></description>
       <enclosure url="https://github.com/ayush-343/akouo/releases/download/v1.3.1/Akouo-1.3.1.dmg" type="application/octet-stream" sparkle:edSignature="FNeP1PPC9ifhU3jndOgTvFdpyuQMYRiQ6c+oDkEW8081jxFQn7HDFtGwiahYXyrbsbIiP6D6/w4OpWxGtjB5Cg==" length="29287172"/>
     </item>
   </channel>
