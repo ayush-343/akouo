@@ -1,16 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Template. scripts/release.sh generates the real appcast.xml (uploaded as a release asset). -->
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>Akouo</title>
     <item>
-      <title>Version VERSION</title>
-      <pubDate>DATE</pubDate>
-      <sparkle:version>BUILD</sparkle:version>
-      <sparkle:shortVersionString>VERSION</sparkle:shortVersionString>
+      <title>Version 1.3.1</title>
+      <pubDate>Sat, 19 Dec 2026 13:16:23 +0000</pubDate>
+      <sparkle:version>79</sparkle:version>
+      <sparkle:shortVersionString>1.3.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/ayush-343/akouo/releases/download/vVERSION/Akouo-VERSION.dmg"
-                 type="application/octet-stream" sparkle:edSignature="SIGNATURE" length="LENGTH"/>
+      <enclosure url="https://github.com/ayush-343/akouo/releases/download/v1.3.1/Akouo-1.3.1.dmg" type="application/octet-stream" sparkle:edSignature="FNeP1PPC9ifhU3jndOgTvFdpyuQMYRiQ6c+oDkEW8081jxFQn7HDFtGwiahYXyrbsbIiP6D6/w4OpWxGtjB5Cg==" length="29287172"/>
     </item>
   </channel>
 </rss>
