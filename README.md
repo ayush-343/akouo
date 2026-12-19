@@ -143,11 +143,19 @@ All numbers below come directly from [`training/reports/v1-mac.json`](training/r
 
 ### Option A: Direct Download (DMG)
 
-1. Download `Akouo-<version>.dmg` from the [latest release](https://github.com/ayush-343/akouo/releases/latest), open it, and drag **Akouo** to Applications.
-2. Akouo is not notarized (no Apple Developer account), so macOS blocks the first launch. Open Akouo once and dismiss the warning.
-3. Open **System Settings → Privacy & Security**, scroll down to the message that Akouo was blocked, and click **Open Anyway**.
-4. Confirm with your password or Touch ID, then click **Open** in the final dialog.
-5. Follow onboarding to grant permissions and download the speech model (one time, ~0.6 GB). In **Settings → General → Formatting model**, enable Smart Formatting and choose **Pro (`akouo-cleanup-v3`, 1.0 GB, recommended)** or **Fast (`akouo-cleanup-v1`, 610 MB)**.
+1. Download `Akouo-<version>.dmg` from the [latest release](https://github.com/ayush-343/akouo/releases/latest), open it, and drag **Akouo** into **Applications**.
+2. Launch **Akouo** from Applications.
+
+> [!NOTE]
+> **If macOS says *"Apple could not verify 'Akouo' is free of malware"*:**  
+> Akouo is open-source and not notarized with a paid Apple Developer account, so macOS Gatekeeper blocks the first launch. You can allow it in two ways:
+> - **System Settings (no terminal):** Click **Done**, open **System Settings → Privacy & Security**, scroll down to the Security section, click **Open Anyway** next to *"Akouo was blocked"*, and confirm with Touch ID or your password.
+> - **Terminal (one command):**
+>   ```sh
+>   xattr -cr /Applications/Akouo.app
+>   ```
+
+3. Follow onboarding to grant permissions and download the speech model (one time, ~0.6 GB). In **Settings → Models**, enable Smart Formatting and choose **Pro (`akouo-cleanup-v3`, 1.0 GB, recommended)** or **Fast (`akouo-cleanup-v1`, 610 MB)**.
 
 ### Option B: Homebrew Cask
 
