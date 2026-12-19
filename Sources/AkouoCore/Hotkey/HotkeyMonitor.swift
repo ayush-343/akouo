@@ -78,6 +78,10 @@ public final class HotkeyMonitor: @unchecked Sendable {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
+        // Ignore Akouo's own synthetic ⌘C / ⌘V events so they never trigger `.chord` cancellation.
+        if Self.isSyntheticAkouoEvent(event) {
+            return
+        }
         let now = ProcessInfo.processInfo.systemUptime
         let keycode = event.getIntegerValueField(.keyboardEventKeycode)
         if type == .keyDown {
@@ -102,6 +106,10 @@ public final class HotkeyMonitor: @unchecked Sendable {
             secondaryDown = down
             onSecondaryEvent?(down ? .down(at: now) : .up(at: now))
         }
+    }
+
+    internal static func isSyntheticAkouoEvent(_ event: CGEvent) -> Bool {
+        event.getIntegerValueField(.eventSourceUserData) == SystemKeys.syntheticEventTag
     }
 
     private func matchTrigger(_ key: TriggerKey, keycode: Int64, flags: CGEventFlags) -> Bool? {

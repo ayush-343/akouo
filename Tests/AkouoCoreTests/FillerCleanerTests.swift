@@ -7,3 +7,9 @@ import Testing
 @Test func capitalizesAfterSentenceStart() async { #expect(await FillerCleaner().clean("Done. Uh, next one.") == "Done. Next one.") }
 @Test func onlyFillersBecomesEmpty() async { #expect(await FillerCleaner().clean("Um, uh.") == "") }
 @Test func doesNotCapitalizeUntouchedText() async { #expect(await FillerCleaner().clean("iPhone sales are up.") == "iPhone sales are up.") }
+@Test func removesRepeatedUhWithoutFlatteningNewlines() async {
+    let input = "Hi, uh so I was thinking\n- uh milk\n- uh eggs"
+    let cleaned = await FillerCleaner().clean(input)
+    #expect(!cleaned.contains(" uh "))
+    #expect(cleaned.contains("\n- milk\n- eggs"))
+}

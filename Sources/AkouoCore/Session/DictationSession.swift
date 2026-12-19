@@ -27,6 +27,8 @@ public enum SessionPhase: Equatable {
     private let previewInterval: Duration
     private var previewTask: Task<Void, Never>?
     private var pendingSelection: String?
+    private var isArmingVoiceEdit = false
+    private var voiceEditArmCancelled = false
 
     public init(
         audio: AudioCapturing,
@@ -35,8 +37,8 @@ public enum SessionPhase: Equatable {
         inserter: TextInserting,
         rewriter: TextRewriting? = nil,
         selectionReader: SelectionReading? = nil,
-        cleanerTimeout: Duration = .milliseconds(2000),
-        rewriteTimeout: Duration = .milliseconds(6000),
+        cleanerTimeout: Duration = .milliseconds(6000),
+        rewriteTimeout: Duration = .milliseconds(12000),
         livePreviewEnabled: @escaping @Sendable () -> Bool = { false },
         previewInterval: Duration = .milliseconds(700)
     ) {
@@ -89,7 +91,24 @@ public enum SessionPhase: Equatable {
         switch action {
         case .arm:
             if case .recording = phase { return }
-            guard let selectionReader, let selection = await selectionReader.readSelection() else {
+            if isArmingVoiceEdit { return }
+            isArmingVoiceEdit = true
+            voiceEditArmCancelled = false
+            let selection: String?
+            if let selectionReader {
+                selection = await selectionReader.readSelection()
+            } else {
+                selection = nil
+            }
+            isArmingVoiceEdit = false
+            if voiceEditArmCancelled {
+                voiceEditArmCancelled = false
+                isVoiceEditing = false
+                pendingSelection = nil
+                phase = .idle
+                return
+            }
+            guard let selection else {
                 isVoiceEditing = false
                 pendingSelection = nil
                 phase = .failed(.noSelection)
@@ -110,6 +129,10 @@ public enum SessionPhase: Equatable {
         case .startHandsFree:
             if case .recording = phase { phase = .recording(handsFree: true) }
         case .discard, .cancel:
+            if isArmingVoiceEdit {
+                voiceEditArmCancelled = true
+                return
+            }
             if case .recording = phase {
                 stopPreviewLoop()
                 _ = audio.stop()
@@ -118,6 +141,10 @@ public enum SessionPhase: Equatable {
                 phase = .idle
             }
         case .finish:
+            if isArmingVoiceEdit {
+                voiceEditArmCancelled = true
+                return
+            }
             if case .recording = phase { await processVoiceEdit() }
         }
     }
@@ -202,13 +229,18 @@ public enum SessionPhase: Equatable {
 
     private func clean(_ raw: String) async -> String {
         let cleaner = cleaner, timeout = cleanerTimeout
-        return await withTaskGroup(of: String?.self) { group in
+        let result = await withTaskGroup(of: String?.self) { group in
             group.addTask { await cleaner.clean(raw) }
             group.addTask { try? await Task.sleep(for: timeout); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()
-            return first ?? raw
+            return first
         }
+        if let result { return result }
+        // Deterministic safety net if the cleaner ever times out: strip fillers and normalize numbers.
+        let stripped = await FillerCleaner().clean(raw)
+        let candidate = stripped.isEmpty ? raw : stripped
+        return SpokenNumberNormalizer.normalize(candidate)
     }
 
     private func rewriteWithTimeout(selection: String, instruction: String, rewriter: TextRewriting) async -> String? {

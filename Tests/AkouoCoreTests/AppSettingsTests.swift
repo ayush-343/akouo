@@ -6,6 +6,7 @@ import Foundation
     let d = UserDefaults(suiteName: #function)!
     var s = AppSettings()
     s.trigger = .rightOption
+    s.voiceEditBetaEnabled = true
     s.voiceEditTrigger = .rightCommand
     s.keepAudio = true
     s.vocabulary = [VocabularyEntry(spoken: "a kuo", replacement: "Akouo")]
@@ -13,6 +14,8 @@ import Foundation
     s.appAwareFormatting = false
     s.appStyleOverrides = ["com.apple.mail": .chat]
     s.livePreviewEnabled = false
+    s.hapticFeedbackEnabled = false
+    s.hapticIntensity = 0.9
     s.save(to: d)
     #expect(AppSettings.load(from: d) == s)
 }
@@ -28,6 +31,7 @@ import Foundation
 @Test func settingsDefaults() {
     let s = AppSettings.load(from: UserDefaults(suiteName: "empty-\(UUID())")!)
     #expect(s.trigger == .fn)
+    #expect(s.voiceEditBetaEnabled == false)
     #expect(s.voiceEditTrigger == .rightOption)
     #expect(s.keepAudio == false)
     #expect(s.cleanupEnabled)
@@ -36,6 +40,8 @@ import Foundation
     #expect(s.appAwareFormatting == true)
     #expect(s.appStyleOverrides.isEmpty)
     #expect(s.livePreviewEnabled == true)
+    #expect(s.hapticFeedbackEnabled == true)
+    #expect(s.hapticIntensity == 0.7)
 }
 
 @Test func settingsDecodesLegacyV01PayloadWithoutNewFields() {
@@ -47,6 +53,7 @@ import Foundation
 
     let s = AppSettings.load(from: d)
     #expect(s.trigger == .rightCommand)
+    #expect(s.voiceEditBetaEnabled == false)
     #expect(s.voiceEditTrigger == .rightOption)
     #expect(s.launchAtLogin == true)
     #expect(s.cleanupEnabled == false)
@@ -57,4 +64,6 @@ import Foundation
     #expect(s.appAwareFormatting == true)
     #expect(s.appStyleOverrides.isEmpty)
     #expect(s.livePreviewEnabled == true)
+    #expect(s.hapticFeedbackEnabled == true)
+    #expect(s.hapticIntensity == 0.7)
 }

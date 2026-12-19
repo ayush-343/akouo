@@ -74,7 +74,7 @@ public actor QwenCleaner: Cleaner, TextRewriting {
             throw QwenCleanerError.modelLoadFailed("Failed to read vocab from \(modelURL.path)")
         }
 
-        let contextSize: Int32 = 1024
+        let contextSize: Int32 = 2048
         let batchSize: Int32 = 512
         var ctxParams = llama_context_default_params()
         ctxParams.n_ctx = UInt32(contextSize)
@@ -134,9 +134,11 @@ public actor QwenCleaner: Cleaner, TextRewriting {
         case .fillersOnly:
             return await fillerCleaner.clean(text)
         case .needsModel:
-            guard let formatted = formatSync(text) else { return text }
-            guard !Self.hasRunawayRepetition(input: text, output: formatted) else { return text }
-            guard Guard.check(input: text, output: formatted) else { return text }
+            guard let formatted = formatSync(text),
+                  !Self.hasRunawayRepetition(input: text, output: formatted),
+                  Guard.check(input: text, output: formatted) else {
+                return await fillerCleaner.clean(text)
+            }
             return formatted
         }
     }
@@ -150,44 +152,124 @@ public actor QwenCleaner: Cleaner, TextRewriting {
         let trimmedInstruction = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedSelection.isEmpty, !trimmedInstruction.isEmpty else { return nil }
 
-        let sys = "Rewrite the given text according to the user's instruction. Output ONLY the rewritten text, with no explanation, markdown fences, or surrounding quotes."
-        return runAuxPrompt(system: sys, user: "Instruction: \(trimmedInstruction)\n\nText:\n\(trimmedSelection)", sourceLength: trimmedSelection)
+        let sys = "You are a helpful text editor. Apply the user's editing command to the provided text and output ONLY the edited result. Never repeat the command or labels."
+        let fewShot: [(user: String, assistant: String)] = [
+            (
+                user: "Command: make this shorter\nOriginal: I just wanted to send a quick message to let you know that I will be arriving about ten minutes late.\nEdited:",
+                assistant: "I'll be about 10 minutes late."
+            ),
+            (
+                user: "Command: make this more formal\nOriginal: hey can u send the slides asap\nEdited:",
+                assistant: "Hello, could you please send the slides as soon as possible?"
+            ),
+        ]
+        let user = "Command: \(trimmedInstruction)\nOriginal: \(trimmedSelection)\nEdited:"
+        guard let raw = runAuxPrompt(
+            system: sys,
+            fewShot: fewShot,
+            user: user,
+            sourceLength: trimmedSelection
+        ), let sanitized = Self.sanitizeAuxOutput(raw, originalInput: trimmedSelection) else {
+            return nil
+        }
+        // Reject exact no-op echoes so Voice Edit reports failure instead of silently pasting unchanged text.
+        guard sanitized != trimmedSelection else { return nil }
+        return sanitized
     }
 
-    /// Optional AI Tone Polish (opt-in per app category): lightly adapts tone/phrasing for Email or Work Chat
-    /// on KV sequence 1 without evicting the warmed cleanup prefix on sequence 0.
+    /// Unified AI smart formatting & tone polish on KV sequence 1 without evicting the warmed
+    /// cleanup prefix on sequence 0. Handles filler/stutter removal, grammar & punctuation,
+    /// numeric time/date formatting, and smart list/paragraph layout.
     public func polishTone(_ text: String, style: ToneStyle) async -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+        let commonRules = """
+        Remove all filler words (um, uh, er, ah, hmm) and spoken stutters or false starts. \
+        Fix grammar and add proper punctuation (commas, periods, question marks, exclamation marks) matching the sentence's tone. \
+        Write times, dates, currencies, and percentages using numerals (e.g. 12:30 PM, $25, 50%, March 5). \
+        If the speaker is listing items (such as groceries, to-dos, errands, ingredients, options, or steps), format them as a clean bulleted (- ) or numbered (1. ) list instead of a paragraph. \
+        Use paragraph breaks when starting a new thought or email section. \
+        Keep the speaker's exact meaning, names, and facts. Output ONLY the formatted text with no commentary or quotes.
+        """
         let sys: String
         switch style {
         case .formal:
-            sys = "Polish this dictated message into a clear, polite, professional email. Keep the exact meaning, names, numbers, and facts. Use clean paragraph breaks for greetings and sign-offs if present. Output ONLY the polished message."
+            sys = "Format and polish this dictated message into a clear, polite, professional message or email. Use paragraph breaks for greetings and sign-offs if present. \(commonRules)"
+        case .natural:
+            sys = "Format and clean up this dictated text into clear, natural, well-punctuated prose while preserving the speaker's voice. \(commonRules)"
         case .casual:
-            sys = "Polish this dictated message so it reads naturally and concisely for a team chat (like Slack). Keep the exact meaning, names, numbers, and facts. Output ONLY the polished message."
+            sys = "Format and polish this dictated message so it reads naturally and concisely for a team chat (like Slack). \(commonRules)"
         case .veryCasual:
-            sys = "Polish this dictated message into a short, relaxed personal text message. Keep the exact meaning and facts. Output ONLY the message."
-        case .code, .natural:
+            sys = "Format and polish this dictated message into a clean, relaxed personal text message. Keep it friendly and natural, never keeping filler words like uh or um. \(commonRules)"
+        case .code:
             return trimmed
         }
-        guard let out = runAuxPrompt(system: sys, user: trimmed, sourceLength: trimmed) else { return nil }
-        // Sanity check: reject empty or wildly expanded outputs (>2x input length).
-        guard !out.isEmpty, out.count <= max(80, trimmed.count * 2) else { return nil }
+        guard let raw = runAuxPrompt(system: sys, user: trimmed, sourceLength: trimmed),
+              let out = Self.sanitizeAuxOutput(raw, originalInput: trimmed) else { return nil }
+        // Sanity check: reject empty, runaway repetition, or wildly expanded outputs (>2x input length).
+        guard !out.isEmpty,
+              out.count <= max(80, trimmed.count * 2),
+              !Self.hasRunawayRepetition(input: trimmed, output: out) else { return nil }
         return out
     }
 
+    internal static func sanitizeAuxOutput(_ raw: String, originalInput: String) -> String? {
+        var out = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !out.isEmpty else { return nil }
+        if out.range(of: #"</?think"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            return nil
+        }
+        // Strip accidental markdown code fences.
+        if out.hasPrefix("```"), out.hasSuffix("```"), out.count >= 6 {
+            let lines = out.components(separatedBy: .newlines)
+            if lines.count >= 3 {
+                out = lines.dropFirst().dropLast().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        // Strip wrapping quotes if the original input wasn't wrapped in quotes.
+        if out.count >= 2,
+           ((out.hasPrefix("\"") && out.hasSuffix("\"") && !originalInput.hasPrefix("\"")) ||
+            (out.hasPrefix("“") && out.hasSuffix("”") && !originalInput.hasPrefix("“"))) {
+            out = String(out.dropFirst().dropLast()).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let lower = out.lowercased()
+        let forbiddenPrefixes = [
+            "here is the ", "here's the ", "sure, here", "sure! here",
+            "rewritten text:", "formatted text:", "polished message:",
+            "instruction:", "command:", "original:"
+        ]
+        if forbiddenPrefixes.contains(where: { lower.hasPrefix($0) }) {
+            return nil
+        }
+        return out.isEmpty ? nil : out
+    }
+
     /// Runs an auxiliary prompt on `seq_id = 1`, keeping `seq_id = 0` (warmed cleanup prefix) intact.
-    private func runAuxPrompt(system: String, user: String, sourceLength: String) -> String? {
+    private func runAuxPrompt(
+        system: String,
+        fewShot: [(user: String, assistant: String)] = [],
+        user: String,
+        sourceLength: String
+    ) -> String? {
         if let mem = llama_get_memory(state.ctx) {
             _ = llama_memory_seq_rm(mem, 1, -1, -1)
         }
+        defer {
+            if let mem = llama_get_memory(state.ctx) {
+                _ = llama_memory_seq_rm(mem, 1, -1, -1)
+            }
+        }
 
-        let promptText = "<|im_start|>system\n\(system)<|im_end|>\n<|im_start|>user\n\(user)<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+        var promptText = "<|im_start|>system\n\(system)<|im_end|>\n"
+        for turn in fewShot {
+            promptText += "<|im_start|>user\n\(turn.user)<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n\(turn.assistant)<|im_end|>\n"
+        }
+        promptText += "<|im_start|>user\n\(user)<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
         let promptTokens = Self.tokenize(promptText, vocab: state.vocab, parseSpecial: true)
-        guard promptTokens.count < Int(nCtx) - 16 else { return nil }
+        guard promptTokens.count < Int(nCtx) - 24 else { return nil }
 
         let srcTokens = Self.tokenize(sourceLength, vocab: state.vocab, parseSpecial: false)
-        let maxNew = max(16, min(Int(Double(srcTokens.count) * 1.6) + 48, Int(nCtx) - promptTokens.count))
+        let maxNew = max(24, min(Int(Double(srcTokens.count) * 1.8) + 64, Int(nCtx) - promptTokens.count))
 
         guard decodeChunked(promptTokens, startPos: 0, seqId: 1, requestLastLogits: true) else {
             return nil
@@ -254,6 +336,11 @@ public actor QwenCleaner: Cleaner, TextRewriting {
         guard ensurePrefixDecoded() else { return nil }
         if let mem = llama_get_memory(state.ctx) {
             _ = llama_memory_seq_rm(mem, 0, llama_pos(prefixTokens.count), -1)
+        }
+        defer {
+            if let mem = llama_get_memory(state.ctx) {
+                _ = llama_memory_seq_rm(mem, 0, llama_pos(prefixTokens.count), -1)
+            }
         }
 
         let userTokens = Self.tokenize(text, vocab: state.vocab, parseSpecial: false)

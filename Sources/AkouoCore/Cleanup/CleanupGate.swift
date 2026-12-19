@@ -20,6 +20,15 @@ public enum CleanupGate {
         ["number", "one"],
         ["item", "one"],
         ["and", "finally"],
+        ["grocery", "list"],
+        ["shopping", "list"],
+        ["packing", "list"],
+        ["to", "do", "list"],
+        ["todo", "list"],
+        ["things", "to", "do"],
+        ["need", "to", "buy"],
+        ["need", "to", "get"],
+        ["pick", "up"],
     ]
 
     private static let multiListCues: Set<String> = [

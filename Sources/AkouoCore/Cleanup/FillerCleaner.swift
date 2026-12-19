@@ -33,8 +33,9 @@ public struct FillerCleaner: Cleaner {
             cursor = m.range.location + m.range.length
         }
         append(ns.substring(from: cursor))
-        out = out.replacingOccurrences(of: "\\s{2,}", with: " ", options: .regularExpression)
-        out = out.replacingOccurrences(of: "\\s+([.?!])", with: "$1", options: .regularExpression)
+        out = out.replacingOccurrences(of: "[ \\t]{2,}", with: " ", options: .regularExpression)
+        out = out.replacingOccurrences(of: "[ \\t]+([.,?!;:])", with: "$1", options: .regularExpression)
+        out = out.replacingOccurrences(of: ",[ \\t]*,+", with: ",", options: .regularExpression)
         out = out.trimmingCharacters(in: .whitespaces)
         if !out.contains(where: { $0.isLetter || $0.isNumber }) { return "" }
         return out

@@ -24,6 +24,7 @@ enum CleanupModelState: Equatable {
     @Published private(set) var modelState: ModelState = .loading
     @Published private(set) var cleanupModelState: CleanupModelState = .notInstalled
     @Published private(set) var history = DictationHistory()
+    @Published var selectedSection: WorkspaceSection = .home
     @Published var settings: AppSettings { didSet { settingsChanged(from: oldValue) } }
 
     private(set) var recorder: MicrophoneRecorder!
@@ -228,7 +229,7 @@ enum CleanupModelState: Equatable {
     private func startMonitor() {
         let monitor = HotkeyMonitor(
             trigger: settings.trigger,
-            secondaryTrigger: settings.voiceEditTrigger,
+            secondaryTrigger: settings.voiceEditBetaEnabled ? settings.voiceEditTrigger : nil,
             onEvent: { [weak self] event in
                 Task { @MainActor in self?.route(event) }
             },
@@ -258,7 +259,7 @@ enum CleanupModelState: Equatable {
     }
 
     private func routeVoiceEdit(_ event: HotkeyEvent) {
-        guard session != nil, let action = voiceEditGesture.handle(event) else { return }
+        guard settings.voiceEditBetaEnabled, session != nil, let action = voiceEditGesture.handle(event) else { return }
         Task { await session?.handleVoiceEdit(action) }
     }
 
@@ -267,11 +268,12 @@ enum CleanupModelState: Equatable {
     }
 
     private func phaseChanged(_ new: SessionPhase) {
+        let previous = phase
         let wasRecording: Bool
-        if case .recording = phase { wasRecording = true } else { wasRecording = false }
+        if case .recording = previous { wasRecording = true } else { wasRecording = false }
         phase = new
         switch new {
-        case .recording:
+        case .recording(let handsFree):
             if !wasRecording {
                 let ctx = AppContextDetector.current()
                 let resolved = AppContextFormatter.resolve(
@@ -282,20 +284,39 @@ enum CleanupModelState: Equatable {
                 )
                 activeStyle = settings.appAwareFormatting ? resolved : nil
                 Task { await cleanerRouter.setActiveContext(ctx) }
+                triggerHaptic(.start)
+            } else if handsFree, case .recording(let wasHandsFree) = previous, !wasHandsFree {
+                triggerHaptic(.lockHandsFree)
             }
         case .finished(let text):
             history.record(text)
             activeStyle = nil
             gesture.reset()
             voiceEditGesture.reset()
-        case .idle, .failed:
+            triggerHaptic(.finished)
+        case .idle:
             activeStyle = nil
             gesture.reset()
             voiceEditGesture.reset()
+            if wasRecording { triggerHaptic(.cancel) }
+        case .failed:
+            activeStyle = nil
+            gesture.reset()
+            voiceEditGesture.reset()
+            triggerHaptic(.failed)
         case .processing:
-            break
+            triggerHaptic(.processing)
         }
         indicator.update(for: new)
+    }
+
+    func testHaptic() {
+        TrackpadHaptics.perform(.start, intensity: settings.hapticIntensity)
+    }
+
+    private func triggerHaptic(_ event: HapticEvent) {
+        guard settings.hapticFeedbackEnabled else { return }
+        TrackpadHaptics.perform(event, intensity: settings.hapticIntensity)
     }
 
     // MARK: Settings
@@ -306,7 +327,9 @@ enum CleanupModelState: Equatable {
             return
         }
         settings.save(to: .standard)
-        if settings.trigger != old.trigger || settings.voiceEditTrigger != old.voiceEditTrigger {
+        if settings.trigger != old.trigger
+            || settings.voiceEditTrigger != old.voiceEditTrigger
+            || settings.voiceEditBetaEnabled != old.voiceEditBetaEnabled {
             stopMonitor()
             refreshPermissions()
         }
@@ -318,6 +341,9 @@ enum CleanupModelState: Equatable {
         if settings.cleanupModelTier != old.cleanupModelTier {
             Task { await loadCleanupModelIfInstalled() }
         }
+        if settings.hapticFeedbackEnabled && !old.hapticFeedbackEnabled {
+            TrackpadHaptics.perform(.start, intensity: settings.hapticIntensity)
+        }
         if settings.launchAtLogin != old.launchAtLogin {
             do {
                 if settings.launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -327,20 +353,66 @@ enum CleanupModelState: Equatable {
 
     // MARK: Windows
 
-    func showOnboarding() { show("onboarding", title: "Welcome to Akouo", size: NSSize(width: 440, height: 360), OnboardingView(controller: self)) }
-    func showSettings() { show("settings", title: "Akouo Settings", size: NSSize(width: 520, height: 540), SettingsView(controller: self)) }
-    func showAbout() { show("about", title: "About Akouo", size: NSSize(width: 380, height: 390), AboutView()) }
+    func showOnboarding() {
+        show(
+            "onboarding",
+            title: "Welcome to Akouo",
+            size: NSSize(width: 520, height: 440),
+            resizable: false,
+            OnboardingView(controller: self)
+        )
+    }
 
-    private func show<V: View>(_ id: String, title: String, size: NSSize, _ view: V) {
+    func showMainWindow(section: WorkspaceSection = .home) {
+        selectedSection = section
+        show(
+            "main",
+            title: "Akouo",
+            size: NSSize(width: 920, height: 640),
+            minSize: NSSize(width: 760, height: 540),
+            resizable: true,
+            MainWindowView(controller: self)
+        )
+    }
+
+    func showSettings() {
+        showMainWindow(section: .settings)
+    }
+
+    func showAbout() {
+        show(
+            "about",
+            title: "About Akouo",
+            size: NSSize(width: 420, height: 430),
+            resizable: false,
+            AboutView()
+        )
+    }
+
+    private func show<V: View>(
+        _ id: String,
+        title: String,
+        size: NSSize,
+        minSize: NSSize? = nil,
+        resizable: Bool,
+        _ view: V
+    ) {
         if let w = windows[id], w.isVisible {
             w.makeKeyAndOrderFront(nil)
         } else {
             let host = NSHostingController(rootView: view)
-            host.sizingOptions = []  // fixed-size windows; automatic sizing loops on constraint updates
+            host.sizingOptions = []  // avoid SwiftUI/AppKit constraint feedback loops
             let w = NSWindow(contentViewController: host)
             w.setContentSize(size)
+            if let minSize { w.contentMinSize = minSize }
             w.title = title
-            w.styleMask = [.titled, .closable]
+            w.styleMask = resizable
+                ? [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+                : [.titled, .closable]
+            if resizable {
+                w.titleVisibility = .hidden
+                w.titlebarAppearsTransparent = true
+            }
             w.isReleasedWhenClosed = false
             w.center()
             windows[id] = w
@@ -367,40 +439,58 @@ private actor CleanerRouter: Cleaner {
         self.capturedContext = context
     }
 
-    func clean(_ text: String) async -> String {
-        let settings = AppSettings.load(from: .standard)
-        let cleaned: String
-        if !settings.cleanupEnabled {
-            cleaned = await passthrough.clean(text)
-        } else if let qwen {
-            cleaned = await qwen.clean(text)
-        } else {
-            cleaned = await filler.clean(text)
-        }
-        var output = VocabularyReplacer.apply(cleaned, entries: settings.vocabulary)
-        guard settings.appAwareFormatting else { return output }
-
+    private func resolveStyle(settings: AppSettings) async -> ResolvedAppStyle {
         let context: ActiveAppContext
         if let captured = capturedContext {
             context = captured
         } else {
             context = await MainActor.run { AppContextDetector.current() }
         }
-        let resolved = AppContextFormatter.resolve(
+        return AppContextFormatter.resolve(
             context: context,
             categoryStyles: settings.categoryStyles,
             categoryAIPolish: settings.categoryAIPolish,
             bundleOverrides: settings.appStyleOverrides
         )
-        if resolved.aiPolish, let qwen, let polished = await qwen.polishTone(output, style: resolved.tone) {
-            output = VocabularyReplacer.apply(polished, entries: settings.vocabulary)
+    }
+
+    func clean(_ text: String) async -> String {
+        let settings = AppSettings.load(from: .standard)
+        let resolved: ResolvedAppStyle? = settings.appAwareFormatting
+            ? await resolveStyle(settings: settings)
+            : nil
+
+        let cleaned: String
+        if !settings.cleanupEnabled {
+            cleaned = await passthrough.clean(text)
+        } else if let qwen {
+            if let resolved, resolved.aiPolish, resolved.tone != .code {
+                // Single unified LLM pass (fillers, grammar, punctuation, numbers, lists, tone)
+                // avoids running two sequential LLM passes and prevents timeouts.
+                let precleaned = await filler.clean(text)
+                let candidateInput = precleaned.isEmpty ? text : precleaned
+                if let polished = await qwen.polishTone(candidateInput, style: resolved.tone) {
+                    cleaned = polished
+                } else {
+                    cleaned = await qwen.clean(text)
+                }
+            } else {
+                cleaned = await qwen.clean(text)
+            }
+        } else {
+            cleaned = await filler.clean(text)
         }
+
+        let normalized = settings.cleanupEnabled ? SpokenNumberNormalizer.normalize(cleaned) : cleaned
+        let output = VocabularyReplacer.apply(normalized, entries: settings.vocabulary)
+        guard let resolved else { return output }
         let protectedTerms = Set(settings.vocabulary.map { $0.cleanReplacement.lowercased() }.filter { !$0.isEmpty })
         return AppContextFormatter.format(output, tone: resolved.tone, protectedTerms: protectedTerms)
     }
 }
 
-/// Routes Voice Edit commands: QwenCleaner when installed, RuleTextRewriter fallback otherwise.
+/// Routes Voice Edit commands: deterministic RuleTextRewriter first for structural/formatting
+/// commands, then QwenCleaner for open-ended semantic edits.
 private actor RewriterRouter: TextRewriting {
     private var qwen: QwenCleaner?
     private let rule = RuleTextRewriter()
@@ -410,10 +500,13 @@ private actor RewriterRouter: TextRewriting {
     }
 
     func rewrite(selection: String, instruction: String) async -> String? {
+        if let deterministic = await rule.rewrite(selection: selection, instruction: instruction) {
+            return deterministic
+        }
         if let qwen, let result = await qwen.rewrite(selection: selection, instruction: instruction) {
             return result
         }
-        return await rule.rewrite(selection: selection, instruction: instruction)
+        return nil
     }
 }
 
