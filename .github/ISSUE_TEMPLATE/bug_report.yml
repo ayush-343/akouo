@@ -1,0 +1,75 @@
+name: Bug Report
+description: Report a crash, incorrect transcription, or unexpected behavior in Akouo
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please fill out the details below so we can reproduce and fix it quickly.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+      placeholder: Tell us what you saw...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: How can we reproduce this issue?
+      placeholder: |
+        1. Open app '...'
+        2. Hold Fn and speak '...'
+        3. Release Fn and observe '...'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Akouo Version
+      description: Found in Menu Bar → About Akouo or Settings
+      placeholder: e.g. v1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: chip
+    attributes:
+      label: Mac / Apple Silicon Chip
+      options:
+        - Apple M1 / M1 Pro / M1 Max / M1 Ultra
+        - Apple M2 / M2 Pro / M2 Max / M2 Ultra
+        - Apple M3 / M3 Pro / M3 Max
+        - Apple M4 / M4 Pro / M4 Max
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS Version
+      placeholder: e.g. macOS 15.2 Sequoia
+    validations:
+      required: true
+  - type: dropdown
+    id: cleanup_model
+    attributes:
+      label: Formatting Model
+      options:
+        - Pro (akouo-cleanup-v3, Qwen3-1.7B)
+        - Fast (akouo-cleanup-v1, Qwen3-0.6B)
+        - Disabled (ASR / Filler-only)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Additional Context / Screenshots
+      description: Add any screenshots, screen recordings, or relevant logs here.

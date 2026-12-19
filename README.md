@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: macOS 14+ Apple Silicon](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-black?logo=apple)](https://github.com/ayush-343/akouo/releases/latest)
 [![Open Weights: Hugging Face](https://img.shields.io/badge/Open%20Weights-Hugging%20Face-FFD21E?logo=huggingface&logoColor=black)](https://huggingface.co/JustCoding343/akouo-cleanup)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 **Open-source, open-weights, 100% on-device macOS dictation.**  
 Hold `Fn`, speak, release — your words are transcribed locally on Apple Silicon, optionally cleaned up by a fine-tuned on-device LLM, and pasted straight at your cursor in any app.
@@ -178,6 +179,33 @@ No account, no analytics, no telemetry. Audio is processed on-device and discard
 
 ---
 
+## Supported Devices & Requirements
+
+| Platform / Hardware | Status | Notes |
+| :--- | :---: | :--- |
+| **Apple Silicon Macs (M1 / M2 / M3 / M4)** | ✅ Supported | macOS 14.0 (Sonoma) or later required |
+| **8 GB Unified Memory** | ✅ Supported | Recommended with **Fast** (`akouo-cleanup-v1`, 610 MB) or ASR-only mode |
+| **16 GB+ Unified Memory** | ✅ Recommended | Full speed with **Pro** (`akouo-cleanup-v3`, 1.0 GB) + Parakeet ASR |
+| **Audio Inputs** | ✅ Supported | Built-in Mac microphones, USB/XLR mics, AirPods & Bluetooth headsets |
+| **Intel Macs (x86_64)** | ❌ Not yet | CoreML / FluidAudio & Metal optimizations currently target Apple Silicon |
+| **iOS / iPadOS** | 🗓️ Planned | Exploring a companion keyboard / dictation app on the roadmap |
+| **Windows / Linux** | 🗓️ Exploring | Open to community discussion and cross-platform core contributions |
+
+---
+
+## Roadmap & Upcoming Features
+
+Akouo is actively developed in the open. Here is what is planned next — contributions and feedback via [GitHub Issues](https://github.com/ayush-343/akouo/issues) are very welcome:
+
+- [ ] **Custom Voice Commands & Macros**: User-defined spoken triggers for snippets, templates, and multi-step text transforms.
+- [ ] **Per-App Custom Prompts & Tone Profiles**: Fine-grained overrides for specific apps, websites, and coding editors.
+- [ ] **Expanded Language & Model Support**: Additional ASR backends (e.g., Whisper / MLX) and multilingual fine-tuned cleanup models.
+- [ ] **Optional Local History & Search**: Encrypted, opt-in local dictation history with quick search and re-paste.
+- [ ] **Broader Device Support**: Investigate Intel Mac fallback paths and an iOS / iPadOS companion experience.
+- [ ] **Notarized Releases**: Apple Developer notarization for frictionless Gatekeeper-free installation.
+
+---
+
 ## Build from Source
 
 Requires macOS 14+ (Apple Silicon), Xcode, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
@@ -191,6 +219,27 @@ scripts/build-app.sh               # generates the Xcode project and builds buil
 `build-app.sh` falls back to ad-hoc signing with a warning if the identity is missing. Back up the `"Akouo Self-Signed"` identity (Keychain Access → export as `.p12`): rebuilding with a different identity makes macOS forget Microphone and Accessibility grants.
 
 Packaging: `scripts/make-dmg.sh` builds `build/Akouo-<version>.dmg`; `scripts/release.sh <version>` also writes the Sparkle `appcast.xml` and prints the `gh release create` command.
+
+### Project Structure
+
+| Directory | Purpose |
+| :--- | :--- |
+| `App/` | Native SwiftUI macOS application (menu bar, floating indicator, settings, onboarding) |
+| `Sources/AkouoCore/` | Modular Swift package: audio capture, Parakeet ASR, 3-way cleanup gate, `llama.cpp` bridge, deterministic safety guard, browser/app context |
+| `Tests/` & `UITests/` | Unit test suite (`swift test`) and macOS UI tests |
+| `training/` | End-to-end Python & Colab LoRA fine-tuning pipeline, GGUF quantization, and benchmark reports |
+| `shared/` | Frozen 500-case exam (`exam.jsonl`) and 71-case handwritten stress set (`handwritten_cases.json`) |
+| `scripts/` | Build, code-signing, DMG packaging, and Sparkle release automation |
+
+---
+
+## Contributing
+
+Contributions are welcome! Whether you want to improve the SwiftUI interface, optimize on-device inference, add evaluation cases, or help with documentation:
+
+1. Read the [Contributing Guide](CONTRIBUTING.md) for local setup, architecture notes, and PR guidelines.
+2. Check out open [Issues](https://github.com/ayush-343/akouo/issues) or open a new [Feature Request](https://github.com/ayush-343/akouo/issues/new?template=feature_request.yml) / [Bug Report](https://github.com/ayush-343/akouo/issues/new?template=bug_report.yml).
+3. Please review our [Code of Conduct](CODE_OF_CONDUCT.md) and [Security Policy](SECURITY.md).
 
 ---
 
