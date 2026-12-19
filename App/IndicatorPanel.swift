@@ -65,11 +65,14 @@ import AkouoCore
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
         let screenFrame = screen?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        state.canvasWidth = screenFrame.width
+        let targetFrame = NSRect(x: screenFrame.minX, y: screenFrame.minY, width: screenFrame.width, height: Self.panelHeight)
+        if state.canvasWidth != screenFrame.width {
+            state.canvasWidth = screenFrame.width
+        }
 
         if panel == nil {
             let p = NSPanel(
-                contentRect: NSRect(x: screenFrame.minX, y: screenFrame.minY, width: screenFrame.width, height: Self.panelHeight),
+                contentRect: targetFrame,
                 styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
@@ -82,14 +85,14 @@ import AkouoCore
             p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
             p.contentView = NSHostingView(rootView: IndicatorView(controller: controller, state: state))
             panel = p
+        } else if panel?.frame != targetFrame {
+            panel?.setFrame(targetFrame, display: false)
         }
-        panel?.setFrame(
-            NSRect(x: screenFrame.minX, y: screenFrame.minY, width: screenFrame.width, height: Self.panelHeight),
-            display: true
-        )
         panel?.orderFrontRegardless()
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
-            state.isVisible = true
+        if !state.isVisible {
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
+                state.isVisible = true
+            }
         }
     }
 
@@ -126,6 +129,8 @@ import AkouoCore
     private(set) var flowPhase: Double = 0
     private(set) var processingBlend: Double = 0
     private(set) var outputBlend: Double = 0
+    private(set) var pillWidth: CGFloat = 232
+    private var hasInitializedWidth = false
     private var lastTimestamp: TimeInterval?
 
     func reset() {
@@ -133,10 +138,11 @@ import AkouoCore
         glowLevel = 0
         processingBlend = 0
         outputBlend = 0
+        hasInitializedWidth = false
         lastTimestamp = nil
     }
 
-    func step(rawLevel: Float, phase: SessionPhase, now: TimeInterval) {
+    func step(rawLevel: Float, phase: SessionPhase, targetPillWidth: CGFloat, now: TimeInterval) {
         let dt: Double
         if let last = lastTimestamp {
             dt = min(max(now - last, 1.0 / 240.0), 1.0 / 20.0)
@@ -173,6 +179,14 @@ import AkouoCore
         let targetOutput = isFinished ? 1.0 : 0.0
         processingBlend += (targetProcessing - processingBlend) * (1.0 - exp(-6.5 * dt))
         outputBlend += (targetOutput - outputBlend) * (1.0 - exp(-8.0 * dt))
+
+        // Smooth pill width interpolation driven by the motion engine (avoids SwiftUI animation conflicts).
+        if !hasInitializedWidth {
+            pillWidth = targetPillWidth
+            hasInitializedWidth = true
+        } else {
+            pillWidth += (targetPillWidth - pillWidth) * CGFloat(1.0 - exp(-14.0 * dt))
+        }
 
         // Calm, continuous drift speed across stages.
         let speed: Double
@@ -212,12 +226,14 @@ private struct IndicatorView: View {
             let isFailed = isFailedPhase(phase)
             let screenWidth = max(640, state.canvasWidth)
 
-            let _ = motion.step(rawLevel: controller.level, phase: phase, now: now)
+            let targetPillWidth = pillWidth(for: phase)
+            let _ = motion.step(rawLevel: controller.level, phase: phase, targetPillWidth: targetPillWidth, now: now)
             let fast = motion.fastLevel
             let glow = motion.glowLevel
             let flow = motion.flowPhase
             let processingBlend = motion.processingBlend
             let outputBlend = motion.outputBlend
+            let currentPillWidth = motion.pillWidth
 
             // Stage 1: Activation progress (0 -> 1 over ~0.68s when entering recording).
             let activationT: Double = {
@@ -245,8 +261,6 @@ private struct IndicatorView: View {
             let effectiveGlow = isRecording
                 ? min(1.0, glow + 0.06 * breath)
                 : (isProcessing ? 0.28 + 0.10 * breath : (isFinished ? 0.34 * (1.0 - outputT * 0.45) : 0.22))
-
-            let currentPillWidth = pillWidth(for: phase)
 
             ZStack(alignment: .bottom) {
                 // Full-width subtle edge-to-edge bottom ambient gradient wash.
@@ -284,8 +298,86 @@ private struct IndicatorView: View {
                 VStack(spacing: 10) {
                     topAccessoryView(isRecording: isRecording, palette: palette, controlsAlpha: controlsAlpha)
 
+                    // Frosted dark glass capsule — fixed height so the pill never shifts vertically.
                     ZStack {
-                        // Subtle localized mist behind the pill during processing / error.
+                        Capsule()
+                            .fill(Color(red: 0.06, green: 0.07, blue: 0.12).opacity(0.84))
+
+                        // Soft inner ambient tint responding subtly to voice loudness.
+                        Capsule()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        palette[0].opacity(0.12 + 0.16 * fast),
+                                        palette[2].opacity(0.08 + 0.10 * effectiveGlow),
+                                        .clear
+                                    ],
+                                    center: .center,
+                                    startRadius: 6,
+                                    endRadius: 64 + 52 * effectiveGlow
+                                )
+                            )
+
+                        // Gentle bottom reflection from the edge-to-edge horizon below.
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        .clear,
+                                        palette[1].opacity(0.07 + 0.08 * effectiveGlow),
+                                        palette[0].opacity(0.13 + 0.11 * effectiveGlow)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+
+                        // Crisp subtle top glass sheen.
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.14), .white.opacity(0.02), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+
+                        // Refined rotating gradient hairline border.
+                        let borderBoost = isRecording && activationT < 0.78
+                            ? sin(clamp01(activationT / 0.78) * .pi) * 0.40
+                            : (isFinished ? sin(clamp01(outputT / 0.65) * .pi) * 0.42 : 0)
+                        Capsule()
+                            .strokeBorder(
+                                AngularGradient(
+                                    colors: palette,
+                                    center: .center,
+                                    angle: rotation
+                                ),
+                                lineWidth: 1.1 + 0.5 * fast + borderBoost
+                            )
+                            .opacity(0.66 + 0.28 * min(1, fast + borderBoost))
+
+                        // Stage 1: Igniting center orb inside the pill.
+                        if isRecording && activationT < 0.72 {
+                            ActivationCoreOrb(progress: activationT, palette: palette)
+                        }
+
+                        // Phase content inside the pill (no implicit cross-fade so phases never stack).
+                        pillContent(
+                            phase: phase,
+                            now: ctx.date,
+                            fast: fast,
+                            flow: flow,
+                            controlsAlpha: controlsAlpha,
+                            outputT: outputT,
+                            palette: palette
+                        )
+                        .padding(.horizontal, 18)
+                        .transaction { $0.animation = nil }
+                    }
+                    .frame(width: currentPillWidth, height: Self.pillHeight)
+                    .background {
+                        // Localized mist behind the pill — in .background so it never alters pill layout height.
                         if processingBlend > 0.01 {
                             Ellipse()
                                 .fill(
@@ -301,103 +393,33 @@ private struct IndicatorView: View {
                                     )
                                 )
                                 .frame(width: 260, height: 92)
-                                .blur(radius: 18)
                                 .opacity(processingBlend)
                         } else if isFailed {
                             Ellipse()
-                                .fill(AngularGradient(colors: palette, center: .center, angle: rotation))
-                                .frame(width: currentPillWidth + 44, height: 60)
-                                .blur(radius: 20)
-                                .opacity(0.36)
-                        }
-
-                        // Frosted dark glass capsule.
-                        ZStack {
-                            Capsule()
-                                .fill(Color(red: 0.06, green: 0.07, blue: 0.12).opacity(0.84))
-
-                            // Soft inner ambient tint responding subtly to voice loudness.
-                            Capsule()
                                 .fill(
                                     RadialGradient(
                                         colors: [
-                                            palette[0].opacity(0.12 + 0.16 * fast),
-                                            palette[2].opacity(0.08 + 0.10 * effectiveGlow),
+                                            palette[0].opacity(0.28),
+                                            palette[1].opacity(0.12),
                                             .clear
                                         ],
                                         center: .center,
-                                        startRadius: 6,
-                                        endRadius: 64 + 52 * effectiveGlow
+                                        startRadius: 10,
+                                        endRadius: (currentPillWidth + 44) / 2
                                     )
                                 )
-
-                            // Gentle bottom reflection from the edge-to-edge horizon below.
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [
-                                            .clear,
-                                            palette[1].opacity(0.07 + 0.08 * effectiveGlow),
-                                            palette[0].opacity(0.13 + 0.11 * effectiveGlow)
-                                        ],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-
-                            // Crisp subtle top glass sheen.
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [.white.opacity(0.14), .white.opacity(0.02), .clear],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-
-                            // Refined rotating gradient hairline border.
-                            let borderBoost = isRecording && activationT < 0.78
-                                ? sin(clamp01(activationT / 0.78) * .pi) * 0.40
-                                : (isFinished ? sin(clamp01(outputT / 0.65) * .pi) * 0.42 : 0)
-                            Capsule()
-                                .strokeBorder(
-                                    AngularGradient(
-                                        colors: palette,
-                                        center: .center,
-                                        angle: rotation
-                                    ),
-                                    lineWidth: 1.1 + 0.5 * fast + borderBoost
-                                )
-                                .opacity(0.66 + 0.28 * min(1, fast + borderBoost))
-
-                            // Stage 1: Igniting center orb inside the pill.
-                            if isRecording && activationT < 0.72 {
-                                ActivationCoreOrb(progress: activationT, palette: palette)
-                            }
-
-                            // Phase content inside the pill.
-                            pillContent(
-                                phase: phase,
-                                now: ctx.date,
-                                fast: fast,
-                                flow: flow,
-                                controlsAlpha: controlsAlpha,
-                                outputT: outputT,
-                                palette: palette
-                            )
-                            .padding(.horizontal, 18)
+                                .frame(width: currentPillWidth + 44, height: 64)
                         }
-                        .frame(width: currentPillWidth, height: Self.pillHeight)
-                        .animation(.spring(response: 0.36, dampingFraction: 0.86), value: phase)
-                        .scaleEffect(reduceMotion ? 1.0 : 1.0 + 0.018 * effectiveGlow)
-                        .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 6)
-
+                    }
+                    .overlay {
                         // Stage 4: Subtle 4-point completion glint on the right side.
                         if isFinished {
                             CompletionSparkle(progress: outputT, palette: palette)
                                 .offset(x: currentPillWidth / 2 + 56, y: 12)
                         }
                     }
+                    .scaleEffect(reduceMotion ? 1.0 : 1.0 + 0.018 * effectiveGlow)
+                    .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 6)
                 }
                 .padding(.bottom, 22)
             }
@@ -688,9 +710,8 @@ private struct EdgeToEdgeGradientWash: View {
                         endPoint: UnitPoint(x: 1.0 + shift, y: 0.5)
                     )
                 )
-                .frame(width: max(40, width * ribbonSpread), height: 2.2)
-                .blur(radius: 1.5)
-                .opacity(min(0.75, baseOpacity * 2.1))
+                .frame(width: max(40, width * ribbonSpread), height: 2.5)
+                .opacity(min(0.70, baseOpacity * 2.0))
         }
         .frame(width: width, height: 112, alignment: .bottom)
     }
@@ -750,7 +771,7 @@ private struct EdgeToEdgeHorizonRibbons: View {
             ]
 
             let halfSpan = (w * 0.5) * ribbonSpread
-            let steps = 128
+            let steps = 80
             let flankDist = Double(pillWidth) * 0.54
 
             for (idx, strand) in strands.enumerated() {
@@ -796,16 +817,19 @@ private struct EdgeToEdgeHorizonRibbons: View {
                     }
                 }
 
-                // Soft translucent halo stroke
-                context.drawLayer { layer in
-                    layer.addFilter(.blur(radius: 4.5))
-                    layer.opacity = strand.opacity * (0.45 + 0.35 * glow) * ribbonSpread * outputFade
-                    layer.stroke(
-                        path,
-                        with: shading,
-                        style: StrokeStyle(lineWidth: strand.glowWidth, lineCap: .round, lineJoin: .round)
-                    )
-                }
+                // Soft translucent halo stroke (direct layered strokes avoid expensive per-frame offscreen blurs).
+                context.opacity = strand.opacity * (0.14 + 0.12 * glow) * ribbonSpread * outputFade
+                context.stroke(
+                    path,
+                    with: shading,
+                    style: StrokeStyle(lineWidth: strand.glowWidth * 1.6, lineCap: .round, lineJoin: .round)
+                )
+                context.opacity = strand.opacity * (0.28 + 0.20 * glow) * ribbonSpread * outputFade
+                context.stroke(
+                    path,
+                    with: shading,
+                    style: StrokeStyle(lineWidth: strand.glowWidth * 0.85, lineCap: .round, lineJoin: .round)
+                )
 
                 // Silky gradient strand
                 context.opacity = strand.opacity * 0.85 * ribbonSpread * outputFade
@@ -831,11 +855,8 @@ private struct EdgeToEdgeHorizonRibbons: View {
                 let pulseFade = sin(clamp01(outputT * 1.25) * .pi) * outputBlend
                 if pulseFade > 0.01 {
                     let pulseRect = CGRect(x: pulseX - 90, y: sweepY - 5, width: 180, height: 10)
-                    context.drawLayer { layer in
-                        layer.addFilter(.blur(radius: 7))
-                        layer.opacity = pulseFade * 0.72
-                        layer.fill(Path(ellipseIn: pulseRect), with: .color(.white))
-                    }
+                    context.opacity = pulseFade * 0.45
+                    context.fill(Path(ellipseIn: pulseRect), with: .color(.white))
                 }
             }
         }
@@ -935,7 +956,7 @@ private struct IntertwinedVoiceWave: View {
 
             for (idx, layer) in layers.enumerated() {
                 var path = Path()
-                let steps = 54
+                let steps = 40
                 for step in 0...steps {
                     let t = Double(step) / Double(steps)
                     let x = t * width
@@ -950,15 +971,12 @@ private struct IntertwinedVoiceWave: View {
                 }
 
                 if idx < 2 {
-                    context.drawLayer { glowLayer in
-                        glowLayer.addFilter(.blur(radius: 3.0))
-                        glowLayer.opacity = layer.opacity * (0.36 + 0.28 * level)
-                        glowLayer.stroke(
-                            path,
-                            with: linearShading,
-                            style: StrokeStyle(lineWidth: layer.lineWidth * 2.2, lineCap: .round, lineJoin: .round)
-                        )
-                    }
+                    context.opacity = layer.opacity * (0.18 + 0.16 * level)
+                    context.stroke(
+                        path,
+                        with: linearShading,
+                        style: StrokeStyle(lineWidth: layer.lineWidth * 2.6, lineCap: .round, lineJoin: .round)
+                    )
                 }
 
                 context.opacity = layer.opacity
